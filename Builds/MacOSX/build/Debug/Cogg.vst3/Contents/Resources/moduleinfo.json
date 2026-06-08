@@ -2,7 +2,7 @@
   "Name": "Cogg",
   "Version": "1.0.0",
   "Factory Info": {
-    "Vendor": "yourcompany",
+    "Vendor": "plasmatic",
     "URL": "www.yourcompany.com",
     "E-Mail": "",
     "Flags": {
@@ -16,7 +16,7 @@
       "CID": "ABCDEF019182FAEB4D616E7547667634",
       "Category": "Audio Module Class",
       "Name": "Cogg",
-      "Vendor": "yourcompany",
+      "Vendor": "plasmatic",
       "Version": "1.0.0",
       "SDKVersion": "VST 3.8.0",
       "Sub Categories": [
@@ -31,7 +31,7 @@
       "CID": "ABCDEF011234ABCD4D616E7547667634",
       "Category": "Component Controller Class",
       "Name": "Cogg",
-      "Vendor": "yourcompany",
+      "Vendor": "plasmatic",
       "Version": "1.0.0",
       "SDKVersion": "VST 3.8.0",
       "Sub Categories": [

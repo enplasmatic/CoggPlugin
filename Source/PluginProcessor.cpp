@@ -8,20 +8,27 @@ CoggAudioProcessor::createParameterLayout()
 {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
 
-    params.push_back (std::make_unique<juce::AudioParameterFloat> ("drive",      "Drive",      juce::NormalisableRange<float> (1.0f,   40.0f,  0.1f, 0.4f), 8.0f));
-    params.push_back (std::make_unique<juce::AudioParameterFloat> ("harmonics",  "Harmonics",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       0.4f));
-    params.push_back (std::make_unique<juce::AudioParameterFloat> ("scatter",    "Scatter",    juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       0.2f));
-    params.push_back (std::make_unique<juce::AudioParameterFloat> ("convMix",    "Metal Rev",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       0.35f));
-    params.push_back (std::make_unique<juce::AudioParameterFloat> ("brightness", "Brightness", juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       0.6f));
-    params.push_back (std::make_unique<juce::AudioParameterFloat> ("pitchUp",    "Pitch Up",   juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),        12.0f));
-    params.push_back (std::make_unique<juce::AudioParameterFloat> ("pitchDown",  "Pitch Down", juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),        12.0f));
-    params.push_back (std::make_unique<juce::AudioParameterFloat> ("detuneHz",   "Detune",     juce::NormalisableRange<float> (0.0f,   20.0f,  0.1f),        2.0f));
-    params.push_back (std::make_unique<juce::AudioParameterFloat> ("grainMs",    "Grain ms",   juce::NormalisableRange<float> (10.0f,  200.0f, 1.0f),        60.0f));
-    params.push_back (std::make_unique<juce::AudioParameterFloat> ("upMix",      "Up Mix",     juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       0.5f));
-    params.push_back (std::make_unique<juce::AudioParameterFloat> ("downMix",    "Down Mix",   juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       0.5f));
-    params.push_back (std::make_unique<juce::AudioParameterFloat> ("pitchDry",   "Pitch Dry",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       0.3f));
-    params.push_back (std::make_unique<juce::AudioParameterFloat> ("outputGain", "Output",     juce::NormalisableRange<float> (-24.0f, 12.0f,  0.1f),       -3.0f));
-    params.push_back (std::make_unique<juce::AudioParameterFloat> ("mix",        "Dry/Wet",    juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       1.0f));
+    auto makeParam = [] (const juce::String& id, const juce::String& name,
+                         juce::NormalisableRange<float> range, float def)
+    {
+        return std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID (id, 1), name, range, def);
+    };
+
+    params.push_back (makeParam ("drive",      "Drive",      juce::NormalisableRange<float> (1.0f,   40.0f,  0.1f),  8.0f));
+    params.push_back (makeParam ("harmonics",  "Harmonics",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.4f));
+    params.push_back (makeParam ("scatter",    "Scatter",    juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.2f));
+    params.push_back (makeParam ("convMix",    "Metal Rev",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.35f));
+    params.push_back (makeParam ("brightness", "Brightness", juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.6f));
+    params.push_back (makeParam ("pitchUp",    "Pitch Up",   juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),  12.0f));
+    params.push_back (makeParam ("pitchDown",  "Pitch Down", juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),  12.0f));
+    params.push_back (makeParam ("detuneHz",   "Detune",     juce::NormalisableRange<float> (0.0f,   20.0f,  0.1f),  2.0f));
+    params.push_back (makeParam ("grainMs",    "Grain ms",   juce::NormalisableRange<float> (10.0f,  200.0f, 1.0f),  60.0f));
+    params.push_back (makeParam ("upMix",      "Up Mix",     juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.5f));
+    params.push_back (makeParam ("downMix",    "Down Mix",   juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.5f));
+    params.push_back (makeParam ("pitchDry",   "Pitch Dry",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.3f));
+    params.push_back (makeParam ("outputGain", "Output",     juce::NormalisableRange<float> (-24.0f, 12.0f,  0.1f), -3.0f));
+    params.push_back (makeParam ("mix",        "Dry/Wet",    juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 1.0f));
 
     return { params.begin(), params.end() };
 }
@@ -278,6 +285,7 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
     return new CoggAudioProcessor();
 }
 
+//==============================================================================
 juce::AudioProcessorEditor* CoggAudioProcessor::createEditor()
 {
     return new CoggAudioEditor (*this);

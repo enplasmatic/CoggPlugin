@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <JUCERPROJECT id="GfV4kJ" name="Cogg" projectType="audioplug" useAppConfig="0"
-              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1">
+              addUsingNamespaceToJuceHeader="0" jucerFormatVersion="1" defines="JUCE_DISABLE_CAUTIOUS_PARAMETER_ID_CHECKING=1&#10;"
+              pluginManufacturer="plasmatic">
   <MAINGROUP id="RD79JE" name="Cogg">
     <GROUP id="{07499CE2-1DBB-CE4B-EC28-6ECB17E4031F}" name="Source">
       <FILE id="H5R5yy" name="PluginProcessor.cpp" compile="1" resource="0"
@@ -37,7 +38,7 @@
   </MODULES>
   <JUCEOPTIONS JUCE_STRICT_REFCOUNTEDPOINTER="1" JUCE_VST3_CAN_REPLACE_VST2="0"/>
   <EXPORTFORMATS>
-    <XCODE_MAC targetFolder="Builds/MacOSX">
+    <XCODE_MAC targetFolder="Builds/MacOSX" extraDefs="JUCE_DISABLE_CAUTIOUS_PARAMETER_ID_CHECKING=1&#10;">
       <CONFIGURATIONS>
         <CONFIGURATION isDebug="1" name="Debug" targetName="Cogg"/>
         <CONFIGURATION isDebug="0" name="Release" targetName="Cogg"/>

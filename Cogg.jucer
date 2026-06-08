@@ -11,6 +11,10 @@
       <FILE id="haISde" name="PluginEditor.cpp" compile="1" resource="0"
             file="Source/PluginEditor.cpp"/>
       <FILE id="i4gc88" name="PluginEditor.h" compile="0" resource="0" file="Source/PluginEditor.h"/>
+      <FILE id="Kej5DZ" name="GranularPitchShifter.h" compile="0" resource="0"
+            file="Source/GranularPitchShifter.h"/>
+      <FILE id="um1fjN" name="MetalIRGenerator.h" compile="0" resource="0"
+            file="Source/MetalIRGenerator.h"/>
     </GROUP>
   </MAINGROUP>
   <MODULES>

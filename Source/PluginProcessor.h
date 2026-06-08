@@ -1,20 +1,27 @@
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
+#include <array>
+#include <atomic>
+#include <functional>
 #include "GranularPitchShifter.h"
 
-// Forward declare so processor header doesn't need full editor header
 class ScopeComponent;
 
-class IndustrialMetallizerAudioProcessor : public juce::AudioProcessor
+class CoggAudioProcessor : public juce::AudioProcessor
 {
 public:
-    IndustrialMetallizerAudioProcessor();
-    ~IndustrialMetallizerAudioProcessor() override;
+    CoggAudioProcessor();
+    ~CoggAudioProcessor() override;
 
-    void prepareToPlay  (double sampleRate, int samplesPerBlock) override;
+    void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
-    void processBlock   (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+
+   #ifndef JucePlugin_PreferredChannelConfigurations
+    bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
+   #endif
+
+    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -31,50 +38,35 @@ public:
     const juce::String getProgramName (int) override { return {}; }
     void changeProgramName (int, const juce::String&) override {}
 
-    void getStateInformation (juce::MemoryBlock& destData) override;
-    void setStateInformation (const void* data, int sizeInBytes) override;
+    void getStateInformation (juce::MemoryBlock&) override;
+    void setStateInformation (const void*, int) override;
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
-    juce::AudioProcessorValueTreeState apvts {
-        *this, nullptr, "Parameters", createParameterLayout()
-    };
+    juce::AudioProcessorValueTreeState apvts;
 
-    // Called by the editor timer to pull latest output samples into the scope
+    static constexpr int kScopeRingSize = 4096;
+    std::array<float, kScopeRingSize> scopeRing;
+    std::atomic<int> scopeWritePos;
+
     void fillScopeBuffer (ScopeComponent& scope);
 
-    //── Scope ring buffer (written on audio thread, read on message thread) ───
-    static constexpr int kScopeRingSize = 4096;
-    std::array<float, kScopeRingSize> scopeRing {};
-    std::atomic<int> scopeWritePos { 0 };
-
 private:
-    //── Granular pitch shifter (Stage 1) ───────────────────────────────────────
     GranularPitchShifter granularShifter;
 
-    //── Harmonic exciter waveshaper (Stage 2) ─────────────────────────────────
-    using WaveShaper = juce::dsp::WaveShaper<float>;
-    juce::dsp::ProcessorDuplicator<WaveShaper, WaveShaper> harmonicShaper;
+    // Per-channel waveshapers (avoids ProcessorDuplicator)
+    std::array<juce::dsp::WaveShaper<float>, 2> harmonicShaper;
+    std::array<juce::dsp::WaveShaper<float>, 2> distortionShaper;
 
-    //── Distortion waveshaper (Stage 3) ───────────────────────────────────────
-    juce::dsp::ProcessorDuplicator<WaveShaper, WaveShaper> distortionShaper;
+    // Per-channel LP filters
+    std::array<juce::dsp::StateVariableTPTFilter<float>, 2> antiAliasFilter;
 
-    //── Gain stages ───────────────────────────────────────────────────────────
-    juce::dsp::Gain<float> outputGain;
-
-    //── Metal IR convolution (Stage 4) ────────────────────────────────────────
-    juce::dsp::Convolution convolution;
-
-    //── Anti-alias LP after distortion ────────────────────────────────────────
-    using StateVar = juce::dsp::StateVariableTPTFilter<float>;
-    juce::dsp::ProcessorDuplicator<StateVar, StateVar> antiAliasFilter;
-
-    //── Dry signal buffer ─────────────────────────────────────────────────────
-    juce::AudioBuffer<float> dryBuffer;
-
+    juce::dsp::Gain<float>      outputGain;
+    juce::dsp::Convolution      convolution;
+    juce::AudioBuffer<float>    dryBuffer;
     double currentSampleRate = 44100.0;
 
     void loadMetalIR();
 
-    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (IndustrialMetallizerAudioProcessor)
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CoggAudioProcessor)
 };

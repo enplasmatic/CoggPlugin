@@ -2,167 +2,139 @@
 #include "PluginEditor.h"
 #include "MetalIRGenerator.h"
 
-
 //==============================================================================
 juce::AudioProcessorValueTreeState::ParameterLayout
-IndustrialMetallizerAudioProcessor::createParameterLayout()
+CoggAudioProcessor::createParameterLayout()
 {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
 
-    // ── Granular pitch shifter params ─────────────────────────────────────────
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "pitchUp", "Pitch Up",
-        juce::NormalisableRange<float> (0.0f, 24.0f, 0.1f), 12.0f));
-
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "pitchDown", "Pitch Down",
-        juce::NormalisableRange<float> (0.0f, 24.0f, 0.1f), 12.0f));
-
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "detuneHz", "Detune",
-        juce::NormalisableRange<float> (0.0f, 20.0f, 0.1f), 2.0f));
-
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "grainMs", "Grain Size",
-        juce::NormalisableRange<float> (10.0f, 200.0f, 1.0f), 60.0f));
-
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "scatter", "Scatter",
-        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.2f));
-
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "upMix", "Up Mix",
-        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.5f));
-
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "downMix", "Down Mix",
-        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.5f));
-
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "pitchDry", "Pitch Dry",
-        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.3f));
-
-    // ── Distortion / harmonics ────────────────────────────────────────────────
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "drive", "Drive",
-        juce::NormalisableRange<float> (1.0f, 40.0f, 0.1f, 0.4f), 8.0f));
-
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "harmonics", "Harmonics",
-        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.4f));
-
-    // ── Metal IR convolution ──────────────────────────────────────────────────
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "brightness", "Brightness",
-        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.6f));
-
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "convMix", "Metal Reverb",
-        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 0.35f));
-
-    // ── Output ────────────────────────────────────────────────────────────────
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "outputGain", "Output",
-        juce::NormalisableRange<float> (-24.0f, 12.0f, 0.1f), -3.0f));
-
-    params.push_back (std::make_unique<juce::AudioParameterFloat> (
-        "mix", "Dry/Wet",
-        juce::NormalisableRange<float> (0.0f, 1.0f, 0.01f), 1.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> ("drive",      "Drive",      juce::NormalisableRange<float> (1.0f,   40.0f,  0.1f, 0.4f), 8.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> ("harmonics",  "Harmonics",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       0.4f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> ("scatter",    "Scatter",    juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       0.2f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> ("convMix",    "Metal Rev",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       0.35f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> ("brightness", "Brightness", juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       0.6f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> ("pitchUp",    "Pitch Up",   juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),        12.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> ("pitchDown",  "Pitch Down", juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),        12.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> ("detuneHz",   "Detune",     juce::NormalisableRange<float> (0.0f,   20.0f,  0.1f),        2.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> ("grainMs",    "Grain ms",   juce::NormalisableRange<float> (10.0f,  200.0f, 1.0f),        60.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> ("upMix",      "Up Mix",     juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       0.5f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> ("downMix",    "Down Mix",   juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       0.5f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> ("pitchDry",   "Pitch Dry",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       0.3f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> ("outputGain", "Output",     juce::NormalisableRange<float> (-24.0f, 12.0f,  0.1f),       -3.0f));
+    params.push_back (std::make_unique<juce::AudioParameterFloat> ("mix",        "Dry/Wet",    juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f),       1.0f));
 
     return { params.begin(), params.end() };
 }
 
 //==============================================================================
-IndustrialMetallizerAudioProcessor::IndustrialMetallizerAudioProcessor()
+CoggAudioProcessor::CoggAudioProcessor()
     : AudioProcessor (BusesProperties()
-                      .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
-                      .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
+                        .withInput  ("Input",  juce::AudioChannelSet::stereo(), true)
+                        .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts (*this, nullptr, "Parameters", createParameterLayout()),
+      scopeWritePos (0)
 {
-    // Harmonic shaper: Chebyshev polynomial fold (3rd + 5th harmonics)
-    harmonicShaper.get<0>().functionToUse = [] (float x)
+    scopeRing.fill (0.0f);
+
+    // Set waveshaper functions for both channels
+    auto harmonicFn = [] (float x) -> float
     {
         const float x2 = x * x;
         return x - 0.333f * x * x2 + 0.2f * x * x2 * x2;
     };
-    harmonicShaper.get<1>().functionToUse = harmonicShaper.get<0>().functionToUse;
-
-    // Distortion: asymmetric hard clip (hard positive, tanh negative)
-    distortionShaper.get<0>().functionToUse = [] (float x)
+    auto distortFn = [] (float x) -> float
     {
         return x >= 0.0f ? juce::jlimit (-1.0f, 1.0f, x)
                          : std::tanh (x * 1.5f);
     };
-    distortionShaper.get<1>().functionToUse = distortionShaper.get<0>().functionToUse;
+
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        harmonicShaper[ch].functionToUse  = harmonicFn;
+        distortionShaper[ch].functionToUse = distortFn;
+    }
 }
 
-IndustrialMetallizerAudioProcessor::~IndustrialMetallizerAudioProcessor() {}
+CoggAudioProcessor::~CoggAudioProcessor() {}
 
 //==============================================================================
-void IndustrialMetallizerAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+#ifndef JucePlugin_PreferredChannelConfigurations
+bool CoggAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
+{
+    if (layouts.getMainOutputChannelSet() != juce::AudioChannelSet::mono()
+     && layouts.getMainOutputChannelSet() != juce::AudioChannelSet::stereo())
+        return false;
+    return layouts.getMainOutputChannelSet() == layouts.getMainInputChannelSet();
+}
+#endif
+
+//==============================================================================
+void CoggAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     currentSampleRate = sampleRate;
     const int numCh = getTotalNumOutputChannels();
 
-    juce::dsp::ProcessSpec spec { sampleRate,
-                                  static_cast<juce::uint32> (samplesPerBlock),
-                                  static_cast<juce::uint32> (numCh) };
+    juce::dsp::ProcessSpec monoSpec;
+    monoSpec.sampleRate       = sampleRate;
+    monoSpec.maximumBlockSize = (juce::uint32) samplesPerBlock;
+    monoSpec.numChannels      = 1;
 
-    // Granular shifter
+    juce::dsp::ProcessSpec stereoSpec;
+    stereoSpec.sampleRate       = sampleRate;
+    stereoSpec.maximumBlockSize = (juce::uint32) samplesPerBlock;
+    stereoSpec.numChannels      = (juce::uint32) numCh;
+
     granularShifter.prepare (sampleRate, samplesPerBlock, numCh);
 
-    // Other DSP
-    harmonicShaper.prepare (spec);
-    distortionShaper.prepare (spec);
-    outputGain.prepare (spec);
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        harmonicShaper[ch].prepare (monoSpec);
+        distortionShaper[ch].prepare (monoSpec);
+        antiAliasFilter[ch].prepare (monoSpec);
+        antiAliasFilter[ch].setType (juce::dsp::StateVariableTPTFilterType::lowpass);
+        antiAliasFilter[ch].setCutoffFrequency (18000.0f);
+    }
+
+    outputGain.prepare (stereoSpec);
     outputGain.setRampDurationSeconds (0.02);
-    antiAliasFilter.prepare (spec);
-    antiAliasFilter.get<0>().setType (juce::dsp::StateVariableTPTFilterType::lowpass);
-    antiAliasFilter.get<0>().setCutoffFrequency (18000.0f);
-    antiAliasFilter.get<1>().setType (juce::dsp::StateVariableTPTFilterType::lowpass);
-    antiAliasFilter.get<1>().setCutoffFrequency (18000.0f);
-    convolution.prepare (spec);
-
+    convolution.prepare (stereoSpec);
     dryBuffer.setSize (numCh, samplesPerBlock);
-
     loadMetalIR();
 }
 
-void IndustrialMetallizerAudioProcessor::releaseResources()
+void CoggAudioProcessor::releaseResources()
 {
     granularShifter.reset();
-    harmonicShaper.reset();
-    distortionShaper.reset();
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        harmonicShaper[ch].reset();
+        distortionShaper[ch].reset();
+        antiAliasFilter[ch].reset();
+    }
     convolution.reset();
-    antiAliasFilter.reset();
 }
 
-//==============================================================================
-void IndustrialMetallizerAudioProcessor::loadMetalIR()
+void CoggAudioProcessor::loadMetalIR()
 {
     const float brightness = apvts.getRawParameterValue ("brightness")->load();
     auto ir = MetalIRGenerator::generate (currentSampleRate, 0.7, brightness);
-
-    juce::AudioBuffer<float> irBuffer (1, static_cast<int> (ir.size()));
-    irBuffer.copyFrom (0, 0, ir.data(), static_cast<int> (ir.size()));
-
-    convolution.loadImpulseResponse (
-        std::move (irBuffer),
-        currentSampleRate,
+    juce::AudioBuffer<float> irBuffer (1, (int) ir.size());
+    irBuffer.copyFrom (0, 0, ir.data(), (int) ir.size());
+    convolution.loadImpulseResponse (std::move (irBuffer), currentSampleRate,
         juce::dsp::Convolution::Stereo::no,
         juce::dsp::Convolution::Trim::no,
         juce::dsp::Convolution::Normalise::yes);
 }
 
 //==============================================================================
-void IndustrialMetallizerAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
+void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                                                         juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
-
     const int numCh      = buffer.getNumChannels();
     const int numSamples = buffer.getNumSamples();
 
-    // ── Read parameters ────────────────────────────────────────────────────────
+    // Read params
     GranularPitchShifter::Parameters gp;
     gp.upSemitones   = apvts.getRawParameterValue ("pitchUp")  ->load();
     gp.downSemitones = apvts.getRawParameterValue ("pitchDown")->load();
@@ -174,56 +146,64 @@ void IndustrialMetallizerAudioProcessor::processBlock (juce::AudioBuffer<float>&
     gp.dryMix        = apvts.getRawParameterValue ("pitchDry") ->load();
     granularShifter.setParameters (gp);
 
-    const float drive      = apvts.getRawParameterValue ("drive")     ->load();
-    const float harmonics  = apvts.getRawParameterValue ("harmonics") ->load();
-    const float convMix    = apvts.getRawParameterValue ("convMix")   ->load();
-    const float outGainDb  = apvts.getRawParameterValue ("outputGain")->load();
-    const float mix        = apvts.getRawParameterValue ("mix")       ->load();
+    const float drive     = apvts.getRawParameterValue ("drive")     ->load();
+    const float harmonics = apvts.getRawParameterValue ("harmonics") ->load();
+    const float convMix   = apvts.getRawParameterValue ("convMix")   ->load();
+    const float outGainDb = apvts.getRawParameterValue ("outputGain")->load();
+    const float mix       = apvts.getRawParameterValue ("mix")       ->load();
 
-    // ── Save dry signal ────────────────────────────────────────────────────────
+    // Save dry
     dryBuffer.setSize (numCh, numSamples, false, false, true);
     for (int ch = 0; ch < numCh; ++ch)
         dryBuffer.copyFrom (ch, 0, buffer, ch, 0, numSamples);
 
-    // ── Stage 1: Granular pitch shift ──────────────────────────────────────────
+    // Stage 1: Granular pitch shift
     granularShifter.process (buffer);
 
-    // ── Stage 2: Harmonic saturation ──────────────────────────────────────────
+    // Stage 2: Harmonic saturation — per channel
     if (harmonics > 0.001f)
     {
-        juce::AudioBuffer<float> harmonicBuf (numCh, numSamples);
+        juce::AudioBuffer<float> hBuf (numCh, numSamples);
         for (int ch = 0; ch < numCh; ++ch)
-            harmonicBuf.copyFrom (ch, 0, buffer, ch, 0, numSamples);
+            hBuf.copyFrom (ch, 0, buffer, ch, 0, numSamples);
 
-        harmonicBuf.applyGain (2.5f);
-        auto hBlock = juce::dsp::AudioBlock<float> (harmonicBuf);
-        harmonicShaper.process (juce::dsp::ProcessContextReplacing<float> (hBlock));
-        harmonicBuf.applyGain (0.4f);
+        hBuf.applyGain (2.5f);
 
+        for (int ch = 0; ch < numCh && ch < 2; ++ch)
+        {
+            auto* data = hBuf.getWritePointer (ch);
+            for (int i = 0; i < numSamples; ++i)
+                data[i] = harmonicShaper[ch].processSample (data[i]);
+        }
+
+        hBuf.applyGain (0.4f);
         for (int ch = 0; ch < numCh; ++ch)
-            buffer.addFromWithRamp (ch, 0, harmonicBuf.getReadPointer (ch),
-                                    numSamples, harmonics * 0.7f, harmonics * 0.7f);
+            buffer.addFrom (ch, 0, hBuf, ch, 0, numSamples, harmonics * 0.7f);
     }
 
-    // ── Stage 3: Drive + hard clip ────────────────────────────────────────────
+    // Stage 3: Drive + hard clip — per channel
     buffer.applyGain (drive);
+    for (int ch = 0; ch < numCh && ch < 2; ++ch)
     {
-        auto block = juce::dsp::AudioBlock<float> (buffer);
-        distortionShaper.process (juce::dsp::ProcessContextReplacing<float> (block));
+        auto* data = buffer.getWritePointer (ch);
+        for (int i = 0; i < numSamples; ++i)
+            data[i] = distortionShaper[ch].processSample (data[i]);
     }
 
-    // ── Stage 4: Anti-alias LP ────────────────────────────────────────────────
+    // Stage 4: Anti-alias LP — per channel
+    for (int ch = 0; ch < numCh && ch < 2; ++ch)
     {
-        auto block = juce::dsp::AudioBlock<float> (buffer);
-        antiAliasFilter.process (juce::dsp::ProcessContextReplacing<float> (block));
+        auto* data = buffer.getWritePointer (ch);
+        for (int i = 0; i < numSamples; ++i)
+            data[i] = antiAliasFilter[ch].processSample (0, data[i]);
     }
 
-    // ── Stage 5: Metal IR convolution with blend ───────────────────────────────
+    // Stage 5: Metal convolution
     if (convMix > 0.001f)
     {
-        juce::AudioBuffer<float> preConv (numCh, numSamples);
+        juce::AudioBuffer<float> preBuf (numCh, numSamples);
         for (int ch = 0; ch < numCh; ++ch)
-            preConv.copyFrom (ch, 0, buffer, ch, 0, numSamples);
+            preBuf.copyFrom (ch, 0, buffer, ch, 0, numSamples);
 
         auto block = juce::dsp::AudioBlock<float> (buffer);
         convolution.process (juce::dsp::ProcessContextReplacing<float> (block));
@@ -231,54 +211,25 @@ void IndustrialMetallizerAudioProcessor::processBlock (juce::AudioBuffer<float>&
         for (int ch = 0; ch < numCh; ++ch)
         {
             buffer.applyGain (ch, 0, numSamples, convMix);
-            buffer.addFromWithRamp (ch, 0, preConv.getReadPointer (ch),
-                                    numSamples, 1.0f - convMix, 1.0f - convMix);
+            buffer.addFrom (ch, 0, preBuf, ch, 0, numSamples, 1.0f - convMix);
         }
     }
 
-    // ── Stage 6: Output gain ──────────────────────────────────────────────────
+    // Stage 6: Output gain
     outputGain.setGainDecibels (outGainDb);
     {
         auto block = juce::dsp::AudioBlock<float> (buffer);
         outputGain.process (juce::dsp::ProcessContextReplacing<float> (block));
     }
 
-
-
-//==============================================================================
-juce::AudioProcessorEditor* IndustrialMetallizerAudioProcessor::createEditor()
-{
-    return new IndustrialMetallizerAudioEditor (*this);
-}
-
-void IndustrialMetallizerAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
-{
-    auto state = apvts.copyState();
-    std::unique_ptr<juce::XmlElement> xml (state.createXml());
-    copyXmlToBinary (*xml, destData);
-}
-
-void IndustrialMetallizerAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
-{
-    std::unique_ptr<juce::XmlElement> xmlState (getXmlFromBinary (data, sizeInBytes));
-    if (xmlState && xmlState->hasTagName (apvts.state.getType()))
-        apvts.replaceState (juce::ValueTree::fromXml (*xmlState));
-}
-
-juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
-{
-    return new IndustrialMetallizerAudioProcessor();
-}
-
-    // ── Stage 7: Global dry/wet ───────────────────────────────────────────────
+    // Stage 7: Global dry/wet
     for (int ch = 0; ch < numCh; ++ch)
     {
         buffer.applyGain (ch, 0, numSamples, mix);
-        buffer.addFromWithRamp (ch, 0, dryBuffer.getReadPointer (ch),
-                                numSamples, 1.0f - mix, 1.0f - mix);
+        buffer.addFrom (ch, 0, dryBuffer, ch, 0, numSamples, 1.0f - mix);
     }
 
-    // ── Write output to scope ring buffer (ch 0 only) ─────────────────────────
+    // Stage 8: Scope ring buffer
     {
         const float* src = buffer.getReadPointer (0);
         int wp = scopeWritePos.load (std::memory_order_relaxed);
@@ -292,21 +243,42 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 }
 
 //==============================================================================
-void IndustrialMetallizerAudioProcessor::fillScopeBuffer (ScopeComponent& scope)
+void CoggAudioProcessor::fillScopeBuffer (ScopeComponent& scope)
 {
-    // Pull the most recent kScopeRingSize samples and push to scope
     const int wp = scopeWritePos.load (std::memory_order_acquire);
-    // Push in two segments to handle wrap-around simply
     constexpr int chunk = 256;
     const int start = (wp - chunk + kScopeRingSize) % kScopeRingSize;
     if (start + chunk <= kScopeRingSize)
-    {
         scope.pushBuffer (scopeRing.data() + start, chunk);
-    }
     else
     {
         const int part1 = kScopeRingSize - start;
         scope.pushBuffer (scopeRing.data() + start, part1);
         scope.pushBuffer (scopeRing.data(), chunk - part1);
     }
+}
+
+//==============================================================================
+void CoggAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    auto state = apvts.copyState();
+    std::unique_ptr<juce::XmlElement> xml (state.createXml());
+    copyXmlToBinary (*xml, destData);
+}
+
+void CoggAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    std::unique_ptr<juce::XmlElement> xmlState (getXmlFromBinary (data, sizeInBytes));
+    if (xmlState != nullptr && xmlState->hasTagName (apvts.state.getType()))
+        apvts.replaceState (juce::ValueTree::fromXml (*xmlState));
+}
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
+{
+    return new CoggAudioProcessor();
+}
+
+juce::AudioProcessorEditor* CoggAudioProcessor::createEditor()
+{
+    return new CoggAudioEditor (*this);
 }

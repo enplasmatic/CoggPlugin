@@ -70,7 +70,8 @@ public:
         for (int ch = 0; ch < channels; ++ch)
         {
             std::fill (circBuf[ch].begin(), circBuf[ch].end(), 0.0f);
-            writePos[ch] = 0;
+            writePos[ch]  = 0;
+            inputEnv[ch]  = 0.0f;
         }
         for (auto& pool : grains)
             for (auto& g : pool)
@@ -86,10 +87,26 @@ public:
         {
             auto* data = buffer.getWritePointer (ch);
 
+            const float attackCoef  = 1.0f - std::exp (-1.0f / (kEnvAttack  * (float) sr));
+            const float releaseCoef = 1.0f - std::exp (-1.0f / (kEnvRelease * (float) sr));
+
             for (int i = 0; i < numSamples; ++i)
             {
-                // Write incoming sample to circular buffer
-                circBuf[ch][writePos[ch]] = data[i];
+                // Track input envelope
+                const float level = std::abs (data[i]);
+                if (level > inputEnv[ch])
+                    inputEnv[ch] += attackCoef  * (level - inputEnv[ch]);
+                else
+                    inputEnv[ch] += releaseCoef * (level - inputEnv[ch]);
+
+                // When input is near-silent, decay the circular buffer toward zero
+                // so grains don't pick up stale audio from previous notes
+                float writeSample = data[i];
+                if (inputEnv[ch] < 0.001f)
+                    writeSample = circBuf[ch][writePos[ch]] * 0.92f; // fast decay
+
+                // Write to circular buffer
+                circBuf[ch][writePos[ch]] = writeSample;
 
                 // Sum all active grains for this channel
                 float wet = 0.0f;
@@ -131,6 +148,12 @@ private:
 
     Parameters  params;
     std::mt19937 rng;
+
+    // Input level tracker — used to decay the circular buffer when input is silent
+    // so stale audio doesn't bleed into new notes
+    float inputEnv[kMaxChannels] = {};
+    static constexpr float kEnvAttack  = 0.001f;   // 1ms
+    static constexpr float kEnvRelease = 0.080f;   // 80ms
 
     // Tracks when the next grain should be spawned per voice per channel
     // Voices: 0 = up, 1 = down, 2 = detune+, 3 = detune-

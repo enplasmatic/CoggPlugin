@@ -66,6 +66,12 @@ private:
     juce::AudioBuffer<float>    dryBuffer;
     double currentSampleRate = 44100.0;
 
+    // Noise gate — kills wet tail when input is silent
+    float gateEnv = 0.0f;
+    static constexpr float kGateAttack  = 0.001f;  // fast open
+    static constexpr float kGateRelease = 0.15f;   // 150ms close
+    static constexpr float kGateThresh  = 0.0001f; // -80dB threshold
+
     void loadMetalIR();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CoggAudioProcessor)

@@ -236,7 +236,30 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         buffer.addFrom (ch, 0, dryBuffer, ch, 0, numSamples, 1.0f - mix);
     }
 
-    // Stage 8: Scope ring buffer
+    // Stage 8: Noise gate — follow input envelope, close when silent
+    // This kills the convolution ringing tail after the input stops
+    {
+        const float* inputSig  = dryBuffer.getReadPointer (0);
+        const float attackCoef  = 1.0f - std::exp (-1.0f / (kGateAttack  * (float) currentSampleRate));
+        const float releaseCoef = 1.0f - std::exp (-1.0f / (kGateRelease * (float) currentSampleRate));
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            const float inputLevel = std::abs (inputSig[i]);
+            if (inputLevel > gateEnv)
+                gateEnv += attackCoef  * (inputLevel - gateEnv);
+            else
+                gateEnv += releaseCoef * (inputLevel - gateEnv);
+
+            const float gateGain = gateEnv > kGateThresh ? 1.0f
+                                   : gateEnv / kGateThresh;
+
+            for (int ch = 0; ch < numCh; ++ch)
+                buffer.getWritePointer (ch)[i] *= gateGain;
+        }
+    }
+
+    // Stage 9: Scope ring buffer
     {
         const float* src = buffer.getReadPointer (0);
         int wp = scopeWritePos.load (std::memory_order_relaxed);

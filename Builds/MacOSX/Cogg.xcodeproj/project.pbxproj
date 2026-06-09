@@ -84,6 +84,7 @@
 		0F07FE2DB1823E8A8913EDF2 /* RecentFilesMenuTemplate.nib */ /* RecentFilesMenuTemplate.nib */ = {isa = PBXFileReference; lastKnownFileType = file.nib; name = RecentFilesMenuTemplate.nib; path = RecentFilesMenuTemplate.nib; sourceTree = SOURCE_ROOT; };
 		19F97AF450C9FC1326127017 /* MetalIRGenerator.h */ /* MetalIRGenerator.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = MetalIRGenerator.h; path = ../../Source/MetalIRGenerator.h; sourceTree = SOURCE_ROOT; };
 		1C796966AA25A2CA07C6653E /* Info-AU.plist */ /* Info-AU.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info-AU.plist"; path = "Info-AU.plist"; sourceTree = SOURCE_ROOT; };
+		1D2E1F98C11966D4104820D7 /* TransientMetalShaper.h */ /* TransientMetalShaper.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = TransientMetalShaper.h; path = ../../Source/TransientMetalShaper.h; sourceTree = SOURCE_ROOT; };
 		1E1CE7DFEF9521080F7BE198 /* IOKit.framework */ /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = System/Library/Frameworks/IOKit.framework; sourceTree = SDKROOT; };
 		27392BF6BB5D4A3C44F7983B /* include_juce_audio_plugin_client_AU_1.mm */ /* include_juce_audio_plugin_client_AU_1.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_audio_plugin_client_AU_1.mm; path = ../../JuceLibraryCode/include_juce_audio_plugin_client_AU_1.mm; sourceTree = SOURCE_ROOT; };
 		2FF81CC4F535242E35F60E30 /* juce_audio_utils */ /* juce_audio_utils */ = {isa = PBXFileReference; lastKnownFileType = folder; name = juce_audio_utils; path = "~/JUCE/modules/juce_audio_utils"; sourceTree = "<absolute>"; };
@@ -266,6 +267,7 @@
 				B478837DA8B56B65AE2E2F63,
 				9DB4FD9932650FEFF77A35A5,
 				19F97AF450C9FC1326127017,
+				1D2E1F98C11966D4104820D7,
 			);
 			name = Source;
 			sourceTree = "<group>";

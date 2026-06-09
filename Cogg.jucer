@@ -16,6 +16,8 @@
             file="Source/GranularPitchShifter.h"/>
       <FILE id="um1fjN" name="MetalIRGenerator.h" compile="0" resource="0"
             file="Source/MetalIRGenerator.h"/>
+      <FILE id="uxMddR" name="TransientMetalShaper.h" compile="0" resource="0"
+            file="Source/TransientMetalShaper.h"/>
     </GROUP>
   </MAINGROUP>
   <MODULES>

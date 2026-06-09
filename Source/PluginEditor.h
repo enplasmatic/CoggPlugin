@@ -79,9 +79,9 @@ private:
 
     using SliderAtt = juce::AudioProcessorValueTreeState::SliderAttachment;
 
-    juce::Slider gritSlider, scatterSlider, metalSlider, impactSlider;
-    juce::Label  gritLabel,  scatterLabel,  metalLabel,  impactLabel;
-    SliderAtt    gritAtt,    scatterAtt,    metalAtt,    impactAtt;
+    juce::Slider gritSlider, metalSlider, impactSlider;
+    juce::Label  gritLabel,  metalLabel,  impactLabel;
+    SliderAtt    gritAtt,    metalAtt,    impactAtt;
 
     juce::Slider grindSlider;
     juce::Label  grindLabel;

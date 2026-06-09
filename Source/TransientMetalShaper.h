@@ -7,24 +7,20 @@
 /**
  * TransientMetalShaper
  *
- * Detects note attacks and injects a short burst of metallic noise
- * to give sounds a sharp, industrial clank on the transient.
- *
- * How it works:
- *   - Tracks a fast and slow envelope follower
- *   - When fast env rises significantly above slow env = transient detected
- *   - Fires a 5-15ms burst of bandpass filtered noise at metallic frequencies
- *   - Burst decays exponentially so only the attack is affected
+ * Detects note attacks and injects a metallic transient burst.
+ * At low Impact: subtle click/clank on the attack edge.
+ * At high Impact: full metal snare character — broadband crack,
+ * resonant wire buzz, fast metallic decay.
  */
 class TransientMetalShaper
 {
 public:
     struct Parameters
     {
-        float impact    = 0.5f;   // 0-1, burst amplitude
-        float brightness = 0.6f; // 0-1, metallic frequency character
-        float decay     = 0.5f;  // 0-1, how long the clank lasts (5-20ms)
-        float threshold = 0.3f;  // 0-1, sensitivity to transients
+        float impact     = 0.5f;
+        float brightness = 0.6f;
+        float decay      = 0.5f;
+        float threshold  = 0.15f;
     };
 
     void prepare (double sampleRate, int maxBlockSize, int numChannels)
@@ -36,27 +32,40 @@ public:
         {
             fastEnv[ch]  = 0.0f;
             slowEnv[ch]  = 0.0f;
-            burstPhase[ch] = 0.0f;
-            burstEnv[ch]   = 0.0f;
+            burstEnv[ch] = 0.0f;
+            wireEnv[ch]  = 0.0f;
         }
 
-        // BP filters for metallic noise colouring — two parallel bands
-        juce::dsp::ProcessSpec monoSpec;
-        monoSpec.sampleRate       = sampleRate;
-        monoSpec.maximumBlockSize = (juce::uint32) maxBlockSize;
-        monoSpec.numChannels      = 1;
+        juce::dsp::ProcessSpec mono;
+        mono.sampleRate       = sampleRate;
+        mono.maximumBlockSize = (juce::uint32) maxBlockSize;
+        mono.numChannels      = 1;
 
         for (int ch = 0; ch < 2; ++ch)
         {
-            bpFilter1[ch].prepare (monoSpec);
-            bpFilter1[ch].setType (juce::dsp::StateVariableTPTFilterType::bandpass);
-            bpFilter1[ch].setCutoffFrequency (3200.0f);  // metallic mid crack
-            bpFilter1[ch].setResonance (2.5f);
+            // Crack layer — high mid punch (2-4kHz)
+            crackFilter[ch].prepare (mono);
+            crackFilter[ch].setType (juce::dsp::StateVariableTPTFilterType::bandpass);
+            crackFilter[ch].setCutoffFrequency (2800.0f);
+            crackFilter[ch].setResonance (1.8f);
 
-            bpFilter2[ch].prepare (monoSpec);
-            bpFilter2[ch].setType (juce::dsp::StateVariableTPTFilterType::bandpass);
-            bpFilter2[ch].setCutoffFrequency (7800.0f);  // upper metallic sheen
-            bpFilter2[ch].setResonance (2.0f);
+            // Wire buzz layer — snare wire rattle (4-8kHz)
+            wireFilter[ch].prepare (mono);
+            wireFilter[ch].setType (juce::dsp::StateVariableTPTFilterType::bandpass);
+            wireFilter[ch].setCutoffFrequency (5500.0f);
+            wireFilter[ch].setResonance (2.5f);
+
+            // Body thud — low click (200-600Hz)
+            bodyFilter[ch].prepare (mono);
+            bodyFilter[ch].setType (juce::dsp::StateVariableTPTFilterType::bandpass);
+            bodyFilter[ch].setCutoffFrequency (380.0f);
+            bodyFilter[ch].setResonance (1.5f);
+
+            // HP to keep it tight
+            hpFilter[ch].prepare (mono);
+            hpFilter[ch].setType (juce::dsp::StateVariableTPTFilterType::highpass);
+            hpFilter[ch].setCutoffFrequency (120.0f);
+            hpFilter[ch].setResonance (0.7f);
         }
     }
 
@@ -66,29 +75,31 @@ public:
     {
         for (int ch = 0; ch < channels; ++ch)
         {
-            fastEnv[ch] = slowEnv[ch] = burstEnv[ch] = 0.0f;
-            bpFilter1[ch].reset();
-            bpFilter2[ch].reset();
+            fastEnv[ch] = slowEnv[ch] = burstEnv[ch] = wireEnv[ch] = 0.0f;
+            crackFilter[ch].reset();
+            wireFilter[ch].reset();
+            bodyFilter[ch].reset();
+            hpFilter[ch].reset();
         }
     }
 
-    // Process in-place — adds metallic transient burst to buffer
     void process (juce::AudioBuffer<float>& buffer)
     {
         const int numSamples = buffer.getNumSamples();
 
-        // Envelope follower time constants
-        const float fastAttack   = 1.0f - std::exp (-1.0f / (0.0005f * (float) sr)); // 0.5ms
-        const float fastRelease  = 1.0f - std::exp (-1.0f / (0.010f  * (float) sr)); // 10ms
-        const float slowAttack   = 1.0f - std::exp (-1.0f / (0.020f  * (float) sr)); // 20ms
-        const float slowRelease  = 1.0f - std::exp (-1.0f / (0.080f  * (float) sr)); // 80ms
+        const float fastAttack  = 1.0f - std::exp (-1.0f / (0.0004f * (float) sr));
+        const float fastRelease = 1.0f - std::exp (-1.0f / (0.008f  * (float) sr));
+        const float slowAttack  = 1.0f - std::exp (-1.0f / (0.015f  * (float) sr));
+        const float slowRelease = 1.0f - std::exp (-1.0f / (0.060f  * (float) sr));
 
-        // Burst decay length from params (5ms to 20ms)
-        const float burstDecaySamples = (float) sr * (0.005f + params.decay * 0.015f);
-        const float burstDecayCoef    = 1.0f / burstDecaySamples;
+        // Crack decays fast (5-12ms), wire buzz decays slower (15-40ms)
+        const float crackDecay = 1.0f / ((float) sr * (0.005f + params.impact * 0.007f));
+        const float wireDecay  = 1.0f / ((float) sr * (0.015f + params.decay  * 0.025f));
 
-        // Transient threshold — how much faster needs to be above slow
-        const float thresh = 0.01f + params.threshold * 0.15f;
+        // How much of each layer depending on impact
+        const float crackAmp = params.impact * 2.5f;
+        const float wireAmp  = params.impact * params.impact * 3.0f; // quadratic — grows fast at high impact
+        const float bodyAmp  = params.impact * 1.2f;
 
         for (int ch = 0; ch < channels && ch < 2; ++ch)
         {
@@ -98,40 +109,45 @@ public:
             {
                 const float in = std::abs (data[i]);
 
-                // Fast envelope
-                if (in > fastEnv[ch])
-                    fastEnv[ch] += fastAttack  * (in - fastEnv[ch]);
-                else
-                    fastEnv[ch] += fastRelease * (in - fastEnv[ch]);
+                // Envelope followers
+                if (in > fastEnv[ch]) fastEnv[ch] += fastAttack  * (in - fastEnv[ch]);
+                else                  fastEnv[ch] += fastRelease * (in - fastEnv[ch]);
+                if (in > slowEnv[ch]) slowEnv[ch] += slowAttack  * (in - slowEnv[ch]);
+                else                  slowEnv[ch] += slowRelease * (in - slowEnv[ch]);
 
-                // Slow envelope
-                if (in > slowEnv[ch])
-                    slowEnv[ch] += slowAttack  * (in - slowEnv[ch]);
-                else
-                    slowEnv[ch] += slowRelease * (in - slowEnv[ch]);
-
-                // Transient detected when fast rises well above slow
+                // Transient detected
                 const float diff = fastEnv[ch] - slowEnv[ch];
-                if (diff > thresh && burstEnv[ch] < 0.01f)
-                    burstEnv[ch] = params.impact; // fire burst
+                if (diff > params.threshold && burstEnv[ch] < 0.05f)
+                {
+                    burstEnv[ch] = crackAmp;
+                    wireEnv[ch]  = wireAmp;
+                }
 
-                // Generate metallic noise burst
+                // Generate layered metallic burst
+                float clank = 0.0f;
+
                 if (burstEnv[ch] > 0.0001f)
                 {
-                    // White noise
                     float noise = noiseDist (rng);
-
-                    // Filter through two BP bands for metallic character
-                    const float band1 = bpFilter1[ch].processSample (0, noise) * 0.7f;
-                    const float band2 = bpFilter2[ch].processSample (0, noise) * 0.4f;
-                    const float clank = (band1 + band2) * burstEnv[ch];
-
-                    data[i] += clank;
-
-                    // Decay burst envelope
-                    burstEnv[ch] -= burstDecayCoef * burstEnv[ch];
-                    burstEnv[ch] = juce::jmax (0.0f, burstEnv[ch]);
+                    // Crack: tight bandpass crack
+                    clank += crackFilter[ch].processSample (0, noise) * burstEnv[ch];
+                    // Body: low thud
+                    clank += bodyFilter[ch].processSample (0, noise) * burstEnv[ch] * 0.5f;
+                    burstEnv[ch] = juce::jmax (0.0f, burstEnv[ch] - crackDecay * burstEnv[ch]);
                 }
+
+                if (wireEnv[ch] > 0.0001f)
+                {
+                    float noise2 = noiseDist (rng);
+                    // Wire buzz: high sizzle like snare wires
+                    clank += wireFilter[ch].processSample (0, noise2) * wireEnv[ch];
+                    wireEnv[ch] = juce::jmax (0.0f, wireEnv[ch] - wireDecay * wireEnv[ch]);
+                }
+
+                // HP to remove any DC/sub rumble
+                clank = hpFilter[ch].processSample (0, clank);
+
+                data[i] += clank;
             }
         }
     }
@@ -140,20 +156,17 @@ private:
     double sr       = 44100.0;
     int    channels = 2;
 
-    // Envelope followers
     float fastEnv[2]  = {};
     float slowEnv[2]  = {};
+    float burstEnv[2] = {};
+    float wireEnv[2]  = {};
 
-    // Burst state
-    float burstEnv[2]   = {};
-    float burstPhase[2] = {};
-
-    // BP filters for metallic colouring
-    std::array<juce::dsp::StateVariableTPTFilter<float>, 2> bpFilter1;
-    std::array<juce::dsp::StateVariableTPTFilter<float>, 2> bpFilter2;
+    std::array<juce::dsp::StateVariableTPTFilter<float>, 2> crackFilter;
+    std::array<juce::dsp::StateVariableTPTFilter<float>, 2> wireFilter;
+    std::array<juce::dsp::StateVariableTPTFilter<float>, 2> bodyFilter;
+    std::array<juce::dsp::StateVariableTPTFilter<float>, 2> hpFilter;
 
     Parameters params;
-
     std::mt19937 rng { 99 };
     std::uniform_real_distribution<float> noiseDist { -1.0f, 1.0f };
 };

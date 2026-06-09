@@ -272,7 +272,6 @@ CoggAudioEditor::CoggAudioEditor (
     : AudioProcessorEditor (p),
       audioProcessor (p),
       gritAtt    (p.apvts, "harmonics",  gritSlider),
-      scatterAtt (p.apvts, "scatter",    scatterSlider),
       metalAtt   (p.apvts, "convMix",    metalSlider),
       impactAtt  (p.apvts, "impact",     impactSlider),
       grindAtt   (p.apvts, "grind",      grindSlider),
@@ -283,7 +282,6 @@ CoggAudioEditor::CoggAudioEditor (
     setLookAndFeel (&laf);
 
     setupKnob (gritSlider,    gritLabel,    "GRIT");
-    setupKnob (scatterSlider, scatterLabel, "SCATTER");
     setupKnob (metalSlider,   metalLabel,   "METAL");
     setupKnob (impactSlider,  impactLabel,  "IMPACT");
 
@@ -344,15 +342,13 @@ void CoggAudioEditor::setupFader (juce::Slider& s, juce::Label& l,
 void CoggAudioEditor::timerCallback()
 {
     const float grind   = audioProcessor.apvts.getRawParameterValue ("grind")    ->load();
-    const float drive   = audioProcessor.apvts.getRawParameterValue ("drive")    ->load();
     const float grit    = audioProcessor.apvts.getRawParameterValue ("harmonics")->load();
-    const float scatter = audioProcessor.apvts.getRawParameterValue ("scatter")  ->load();
-    const float grindNorm = grind; // 0-1 directly
+    const float grindNorm = grind;
 
     gear.setGrindValue (grindNorm);
     scope.setGrindValue (grindNorm);
     scope.setGritValue (grit);
-    scope.setScatterValue (scatter);
+    scope.setScatterValue (0.0f);
 
     audioProcessor.fillScopeBuffer (scope);
 }
@@ -406,13 +402,12 @@ void CoggAudioEditor::resized()
     const int H = getHeight();
     const int labelH = 14;
 
-    // Left panel knobs — 4 stacked
-    const int knobH = (H - 20) / 4;
+    // Left panel knobs — 3 stacked
+    const int knobH = (H - 20) / 3;
     int ky = 10;
-    for (auto pair : { std::make_pair (&gritSlider,    &gritLabel),
-                       std::make_pair (&scatterSlider,  &scatterLabel),
-                       std::make_pair (&metalSlider,    &metalLabel),
-                       std::make_pair (&impactSlider,   &impactLabel) })
+    for (auto pair : { std::make_pair (&gritSlider,   &gritLabel),
+                       std::make_pair (&metalSlider,  &metalLabel),
+                       std::make_pair (&impactSlider, &impactLabel) })
     {
         pair.second->setBounds (0, ky, 120, labelH);
         pair.first ->setBounds (10, ky + labelH, 100, knobH - labelH - 4);

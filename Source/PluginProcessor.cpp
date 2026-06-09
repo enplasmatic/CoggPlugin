@@ -31,7 +31,6 @@ CoggAudioProcessor::createParameterLayout()
     params.push_back (makeParam  ("impact",     "Impact",     juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.4f));
     params.push_back (makeParam  ("drive",      "Drive",      juce::NormalisableRange<float> (1.0f,   40.0f,  0.1f),  8.0f));
     params.push_back (makeParam  ("harmonics",  "Harmonics",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.4f));
-    params.push_back (makeParam  ("scatter",    "Scatter",    juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.2f));
     params.push_back (makeParam  ("convMix",    "Metal Rev",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.35f));
     params.push_back (makeParam  ("pitchUp",    "Pitch Up",   juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),  12.0f));
     params.push_back (makeParam  ("pitchDown",  "Pitch Down", juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),  12.0f));
@@ -165,26 +164,27 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     gp.downSemitones = apvts.getRawParameterValue ("pitchDown")->load();
     gp.detuneHz      = apvts.getRawParameterValue ("detuneHz") ->load();
     gp.grainMs       = apvts.getRawParameterValue ("grainMs")  ->load();
-    gp.scatter       = apvts.getRawParameterValue ("scatter")  ->load();
+    gp.scatter       = 0.0f;  // scatter removed
     gp.upMix         = apvts.getRawParameterValue ("upMix")    ->load();
     gp.downMix       = apvts.getRawParameterValue ("downMix")  ->load();
     gp.dryMix        = apvts.getRawParameterValue ("pitchDry") ->load();
     granularShifter.setParameters (gp);
 
-    const float grind     = apvts.getRawParameterValue ("grind")     ->load();
-    const float impact    = apvts.getRawParameterValue ("impact")    ->load();
+    const float grind     = apvts.getRawParameterValue ("grind")    ->load();
+    const float drive     = apvts.getRawParameterValue ("drive")    ->load() * (1.0f + grind * 4.0f);
+    const float impact    = apvts.getRawParameterValue ("impact")   ->load();
+    const float harmonics = apvts.getRawParameterValue ("harmonics")->load() + grind * 0.4f;
+    const float convMix   = apvts.getRawParameterValue ("convMix")  ->load();
+    const float outGainDb = apvts.getRawParameterValue ("outputGain")->load();
+    const float mix       = apvts.getRawParameterValue ("mix")      ->load();
 
-    // ...set transient params
+    // Transient shaper params — impact scales to full metal snare character
     TransientMetalShaper::Parameters tp;
     tp.impact     = impact;
     tp.brightness = apvts.getRawParameterValue ("brightness")->load();
-    tp.decay      = 0.5f;
-    tp.threshold  = 0.3f;
+    tp.decay      = 0.3f + impact * 0.5f;   // more impact = longer snare tail
+    tp.threshold  = 0.15f;                  // more sensitive detection
     transientShaper.setParameters (tp);
-    const float harmonics = apvts.getRawParameterValue ("harmonics") ->load() + grind * 0.4f;
-    const float convMix   = apvts.getRawParameterValue ("convMix")   ->load();
-    const float outGainDb = apvts.getRawParameterValue ("outputGain")->load();
-    const float mix       = apvts.getRawParameterValue ("mix")       ->load();
 
     // Save dry
     dryBuffer.setSize (numCh, numSamples, false, false, true);

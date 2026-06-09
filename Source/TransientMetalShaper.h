@@ -1,16 +1,17 @@
 #pragma once
 #include <juce_dsp/juce_dsp.h>
-#include <array>
-#include <random>
 #include <cmath>
 
 /**
- * TransientMetalShaper
+ * MetalEnvelopeShaper
  *
- * Detects note attacks and injects a metallic transient burst.
- * At low Impact: subtle click/clank on the attack edge.
- * At high Impact: full metal snare character — broadband crack,
- * resonant wire buzz, fast metallic decay.
+ * On each note attack:
+ *   - Boosts volume and drive hard for the first few ms
+ *   - Pulls back to calmer level during sustain
+ *   - Exposes a transientLevel (0-1) for pitch modulation
+ *
+ * impact = 0: bypassed
+ * impact = 1: max hit — loud distorted attack, calm sustain, pitch drops from high
  */
 class TransientMetalShaper
 {
@@ -23,83 +24,50 @@ public:
         float threshold  = 0.15f;
     };
 
-    void prepare (double sampleRate, int maxBlockSize, int numChannels)
+    // Call this after process() to get the current transient level (0-1)
+    // Used to modulate pitch — 1.0 = full attack, 0.0 = settled sustain
+    float getTransientLevel() const { return transientLevel; }
+
+    void prepare (double sampleRate, int, int numChannels)
     {
         sr       = sampleRate;
         channels = juce::jmin (numChannels, 2);
-
-        for (int ch = 0; ch < channels; ++ch)
-        {
-            fastEnv[ch]  = 0.0f;
-            slowEnv[ch]  = 0.0f;
-            burstEnv[ch] = 0.0f;
-            wireEnv[ch]  = 0.0f;
-        }
-
-        juce::dsp::ProcessSpec mono;
-        mono.sampleRate       = sampleRate;
-        mono.maximumBlockSize = (juce::uint32) maxBlockSize;
-        mono.numChannels      = 1;
-
         for (int ch = 0; ch < 2; ++ch)
         {
-            // Crack layer — high mid punch (2-4kHz)
-            crackFilter[ch].prepare (mono);
-            crackFilter[ch].setType (juce::dsp::StateVariableTPTFilterType::bandpass);
-            crackFilter[ch].setCutoffFrequency (2800.0f);
-            crackFilter[ch].setResonance (1.8f);
-
-            // Wire buzz layer — snare wire rattle (4-8kHz)
-            wireFilter[ch].prepare (mono);
-            wireFilter[ch].setType (juce::dsp::StateVariableTPTFilterType::bandpass);
-            wireFilter[ch].setCutoffFrequency (5500.0f);
-            wireFilter[ch].setResonance (2.5f);
-
-            // Body thud — low click (200-600Hz)
-            bodyFilter[ch].prepare (mono);
-            bodyFilter[ch].setType (juce::dsp::StateVariableTPTFilterType::bandpass);
-            bodyFilter[ch].setCutoffFrequency (380.0f);
-            bodyFilter[ch].setResonance (1.5f);
-
-            // HP to keep it tight
-            hpFilter[ch].prepare (mono);
-            hpFilter[ch].setType (juce::dsp::StateVariableTPTFilterType::highpass);
-            hpFilter[ch].setCutoffFrequency (120.0f);
-            hpFilter[ch].setResonance (0.7f);
+            attackEnv[ch]  = 0.0f;
+            sustainEnv[ch] = 0.0f;
+            hitGain[ch]    = 1.0f;
         }
+        transientLevel = 0.0f;
     }
 
     void setParameters (const Parameters& p) { params = p; }
 
     void reset()
     {
-        for (int ch = 0; ch < channels; ++ch)
+        for (int ch = 0; ch < 2; ++ch)
         {
-            fastEnv[ch] = slowEnv[ch] = burstEnv[ch] = wireEnv[ch] = 0.0f;
-            crackFilter[ch].reset();
-            wireFilter[ch].reset();
-            bodyFilter[ch].reset();
-            hpFilter[ch].reset();
+            attackEnv[ch]  = 0.0f;
+            sustainEnv[ch] = 0.0f;
+            hitGain[ch]    = 1.0f;
         }
+        transientLevel = 0.0f;
     }
 
     void process (juce::AudioBuffer<float>& buffer)
     {
         const int numSamples = buffer.getNumSamples();
 
-        const float fastAttack  = 1.0f - std::exp (-1.0f / (0.0004f * (float) sr));
-        const float fastRelease = 1.0f - std::exp (-1.0f / (0.008f  * (float) sr));
-        const float slowAttack  = 1.0f - std::exp (-1.0f / (0.015f  * (float) sr));
-        const float slowRelease = 1.0f - std::exp (-1.0f / (0.060f  * (float) sr));
+        const float fastA = 1.0f - std::exp (-1.0f / (0.001f * (float) sr));
+        const float fastR = 1.0f - std::exp (-1.0f / (0.010f * (float) sr));
+        const float slowA = 1.0f - std::exp (-1.0f / (0.030f * (float) sr));
+        const float slowR = 1.0f - std::exp (-1.0f / (0.100f * (float) sr));
 
-        // Crack decays fast (5-12ms), wire buzz decays slower (15-40ms)
-        const float crackDecay = 1.0f / ((float) sr * (0.005f + params.impact * 0.007f));
-        const float wireDecay  = 1.0f / ((float) sr * (0.015f + params.decay  * 0.025f));
+        const float hitDecay  = 1.0f - std::exp (-1.0f / ((0.02f + params.impact * 0.06f) * (float) sr));
+        const float maxBoost  = 1.0f + params.impact * 3.0f;
+        const float sustainLv = 1.0f - params.impact * 0.5f;
 
-        // How much of each layer depending on impact
-        const float crackAmp = params.impact * 2.5f;
-        const float wireAmp  = params.impact * params.impact * 3.0f; // quadratic — grows fast at high impact
-        const float bodyAmp  = params.impact * 1.2f;
+        float lastRatio = 1.0f;
 
         for (int ch = 0; ch < channels && ch < 2; ++ch)
         {
@@ -109,64 +77,49 @@ public:
             {
                 const float in = std::abs (data[i]);
 
-                // Envelope followers
-                if (in > fastEnv[ch]) fastEnv[ch] += fastAttack  * (in - fastEnv[ch]);
-                else                  fastEnv[ch] += fastRelease * (in - fastEnv[ch]);
-                if (in > slowEnv[ch]) slowEnv[ch] += slowAttack  * (in - slowEnv[ch]);
-                else                  slowEnv[ch] += slowRelease * (in - slowEnv[ch]);
+                if (in > attackEnv[ch])  attackEnv[ch]  += fastA * (in - attackEnv[ch]);
+                else                     attackEnv[ch]  += fastR * (in - attackEnv[ch]);
+                if (in > sustainEnv[ch]) sustainEnv[ch] += slowA * (in - sustainEnv[ch]);
+                else                     sustainEnv[ch] += slowR * (in - sustainEnv[ch]);
 
-                // Transient detected
-                const float diff = fastEnv[ch] - slowEnv[ch];
-                if (diff > params.threshold && burstEnv[ch] < 0.05f)
-                {
-                    burstEnv[ch] = crackAmp;
-                    wireEnv[ch]  = wireAmp;
-                }
+                const float ratio = (sustainEnv[ch] > 0.001f)
+                                    ? attackEnv[ch] / sustainEnv[ch]
+                                    : 1.0f;
 
-                // Generate layered metallic burst
-                float clank = 0.0f;
+                lastRatio = ratio;
 
-                if (burstEnv[ch] > 0.0001f)
-                {
-                    float noise = noiseDist (rng);
-                    // Crack: tight bandpass crack
-                    clank += crackFilter[ch].processSample (0, noise) * burstEnv[ch];
-                    // Body: low thud
-                    clank += bodyFilter[ch].processSample (0, noise) * burstEnv[ch] * 0.5f;
-                    burstEnv[ch] = juce::jmax (0.0f, burstEnv[ch] - crackDecay * burstEnv[ch]);
-                }
+                if (params.impact < 0.001f) continue;
 
-                if (wireEnv[ch] > 0.0001f)
-                {
-                    float noise2 = noiseDist (rng);
-                    // Wire buzz: high sizzle like snare wires
-                    clank += wireFilter[ch].processSample (0, noise2) * wireEnv[ch];
-                    wireEnv[ch] = juce::jmax (0.0f, wireEnv[ch] - wireDecay * wireEnv[ch]);
-                }
+                const float targetGain = (ratio > 1.5f)
+                                         ? maxBoost
+                                         : sustainLv + (ratio - 1.0f) * (maxBoost - sustainLv);
 
-                // HP to remove any DC/sub rumble
-                clank = hpFilter[ch].processSample (0, clank);
+                hitGain[ch] += hitDecay * (targetGain - hitGain[ch]);
 
-                data[i] += clank;
+                float out = data[i] * hitGain[ch];
+                if (hitGain[ch] > 1.5f)
+                    out = std::tanh (out * 1.5f);
+
+                data[i] = out;
             }
         }
+
+        // Transient level = how much above 1.0 the ratio is, clamped 0-1
+        // 1.0 = fresh attack, 0.0 = fully settled
+        const float rawLevel = juce::jlimit (0.0f, 1.0f, (lastRatio - 1.0f) / 3.0f);
+        // Smooth it so pitch doesn't jump
+        const float smoothCoef = 1.0f - std::exp (-1.0f / (0.003f * (float) sr));
+        transientLevel += smoothCoef * (rawLevel - transientLevel);
     }
 
 private:
     double sr       = 44100.0;
     int    channels = 2;
 
-    float fastEnv[2]  = {};
-    float slowEnv[2]  = {};
-    float burstEnv[2] = {};
-    float wireEnv[2]  = {};
-
-    std::array<juce::dsp::StateVariableTPTFilter<float>, 2> crackFilter;
-    std::array<juce::dsp::StateVariableTPTFilter<float>, 2> wireFilter;
-    std::array<juce::dsp::StateVariableTPTFilter<float>, 2> bodyFilter;
-    std::array<juce::dsp::StateVariableTPTFilter<float>, 2> hpFilter;
+    float attackEnv[2]  = {};
+    float sustainEnv[2] = {};
+    float hitGain[2]    = { 1.0f, 1.0f };
+    float transientLevel = 0.0f;
 
     Parameters params;
-    std::mt19937 rng { 99 };
-    std::uniform_real_distribution<float> noiseDist { -1.0f, 1.0f };
 };

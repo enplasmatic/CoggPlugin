@@ -186,12 +186,18 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     for (int ch = 0; ch < numCh; ++ch)
         dryBuffer.copyFrom (ch, 0, buffer, ch, 0, numSamples);
 
-    // Stage 1: Clean pitch shift
-    pitchShifter.process (buffer);
-
-    // Stage 1b: Metallic transient shaper — adds clank on note attacks
+    // Stage 0: Metallic transient shaper on dry signal
     if (impact > 0.001f)
         transientShaper.process (buffer);
+
+    // Pass transient level to pitch shifter for attack pitch drop
+    // impact controls how many extra semitones are added at the attack (up to +12st)
+    pp.pitchMod = impact * 12.0f;
+    pitchShifter.setParameters (pp);
+    pitchShifter.setTransientLevel (transientShaper.getTransientLevel());
+
+    // Stage 1: Clean pitch shift
+    pitchShifter.process (buffer);
 
     // Stage 2: Harmonic saturation — per channel
     if (harmonics > 0.001f)

@@ -15,11 +15,12 @@ class PitchShifter
 public:
     struct Parameters
     {
-        float upSemitones   = 12.0f;
+        float upSemitones   = 12.0f; 
         float downSemitones = 12.0f;
         float upMix         = 0.5f;
         float downMix       = 0.5f;
         float dryMix        = 0.3f;
+        float pitchMod      = 0.0f;  // extra semitones added at attack (0 = none)
     };
 
     void prepare (double sampleRate, int maxBlockSize, int numChannels)
@@ -40,6 +41,7 @@ public:
     }
 
     void setParameters (const Parameters& p) { params = p; }
+    void setTransientLevel (float t) { transientLevel = t; }
 
     void reset()
     {
@@ -56,8 +58,10 @@ public:
     {
         const int numSamples = buffer.getNumSamples();
 
-        const float upRate   = std::pow (2.0f,  params.upSemitones   / 12.0f);
-        const float downRate = std::pow (2.0f, -params.downSemitones  / 12.0f);
+        // Extra pitch at attack — slides down as transient fades
+        const float modSemitones = params.pitchMod * transientLevel;
+        const float upRate   = std::pow (2.0f,  (params.upSemitones   + modSemitones) / 12.0f);
+        const float downRate = std::pow (2.0f, -(params.downSemitones  - modSemitones) / 12.0f);
 
         for (int ch = 0; ch < channels; ++ch)
         {
@@ -131,4 +135,5 @@ private:
     float readPosDown[2] = {};
 
     Parameters params;
+    float transientLevel = 0.0f;
 };

@@ -38,8 +38,6 @@ CoggAudioProcessor::createParameterLayout()
 
     // ── Hidden internal parameters (randomize ignores these) ──────────────────
     params.push_back (makeHidden ("brightness", "Brightness", juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.6f));
-    params.push_back (makeHidden ("detuneHz",   "Detune",     juce::NormalisableRange<float> (0.0f,   20.0f,  0.1f),  2.0f));
-    params.push_back (makeHidden ("grainMs",    "Grain ms",   juce::NormalisableRange<float> (10.0f,  200.0f, 1.0f),  60.0f));
     params.push_back (makeHidden ("upMix",      "Up Mix",     juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.5f));
     params.push_back (makeHidden ("downMix",    "Down Mix",   juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.5f));
     params.push_back (makeHidden ("pitchDry",   "Pitch Dry",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.3f));
@@ -106,7 +104,7 @@ void CoggAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     stereoSpec.maximumBlockSize = (juce::uint32) samplesPerBlock;
     stereoSpec.numChannels      = (juce::uint32) numCh;
 
-    granularShifter.prepare (sampleRate, samplesPerBlock, numCh);
+    pitchShifter.prepare (sampleRate, samplesPerBlock, numCh);
     transientShaper.prepare (sampleRate, samplesPerBlock, numCh);
 
     for (int ch = 0; ch < 2; ++ch)
@@ -127,7 +125,7 @@ void CoggAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 
 void CoggAudioProcessor::releaseResources()
 {
-    granularShifter.reset();
+    pitchShifter.reset();
     transientShaper.reset();
     for (int ch = 0; ch < 2; ++ch)
     {
@@ -159,16 +157,13 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     const int numSamples = buffer.getNumSamples();
 
     // Read params
-    GranularPitchShifter::Parameters gp;
-    gp.upSemitones   = apvts.getRawParameterValue ("pitchUp")  ->load();
-    gp.downSemitones = apvts.getRawParameterValue ("pitchDown")->load();
-    gp.detuneHz      = apvts.getRawParameterValue ("detuneHz") ->load();
-    gp.grainMs       = apvts.getRawParameterValue ("grainMs")  ->load();
-    gp.scatter       = 0.0f;  // scatter removed
-    gp.upMix         = apvts.getRawParameterValue ("upMix")    ->load();
-    gp.downMix       = apvts.getRawParameterValue ("downMix")  ->load();
-    gp.dryMix        = apvts.getRawParameterValue ("pitchDry") ->load();
-    granularShifter.setParameters (gp);
+    PitchShifter::Parameters pp;
+    pp.upSemitones   = apvts.getRawParameterValue ("pitchUp")  ->load();
+    pp.downSemitones = apvts.getRawParameterValue ("pitchDown")->load();
+    pp.upMix         = apvts.getRawParameterValue ("upMix")    ->load();
+    pp.downMix       = apvts.getRawParameterValue ("downMix")  ->load();
+    pp.dryMix        = apvts.getRawParameterValue ("pitchDry") ->load();
+    pitchShifter.setParameters (pp);
 
     const float grind     = apvts.getRawParameterValue ("grind")    ->load();
     const float drive     = apvts.getRawParameterValue ("drive")    ->load() * (1.0f + grind * 4.0f);
@@ -191,8 +186,8 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     for (int ch = 0; ch < numCh; ++ch)
         dryBuffer.copyFrom (ch, 0, buffer, ch, 0, numSamples);
 
-    // Stage 1: Granular pitch shift
-    granularShifter.process (buffer);
+    // Stage 1: Clean pitch shift
+    pitchShifter.process (buffer);
 
     // Stage 1b: Metallic transient shaper — adds clank on note attacks
     if (impact > 0.001f)

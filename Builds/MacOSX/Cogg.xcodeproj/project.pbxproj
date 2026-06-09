@@ -103,6 +103,7 @@
 		51B3F3FBF1A077DB364DB87E /* juce_audio_basics */ /* juce_audio_basics */ = {isa = PBXFileReference; lastKnownFileType = folder; name = juce_audio_basics; path = "~/JUCE/modules/juce_audio_basics"; sourceTree = "<absolute>"; };
 		54539C3AF665FE476D922567 /* CoreAudio.framework */ /* CoreAudio.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreAudio.framework; path = System/Library/Frameworks/CoreAudio.framework; sourceTree = SDKROOT; };
 		564906D6CEC71C1CA58B4480 /* juce_events */ /* juce_events */ = {isa = PBXFileReference; lastKnownFileType = folder; name = juce_events; path = "~/JUCE/modules/juce_events"; sourceTree = "<absolute>"; };
+		56D6224DB9FB8D7779DBEAC7 /* PitchShifter.h */ /* PitchShifter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = PitchShifter.h; path = ../../Source/PitchShifter.h; sourceTree = SOURCE_ROOT; };
 		59D8DA83A0AB93EE975362E7 /* juce_gui_basics */ /* juce_gui_basics */ = {isa = PBXFileReference; lastKnownFileType = folder; name = juce_gui_basics; path = "~/JUCE/modules/juce_gui_basics"; sourceTree = "<absolute>"; };
 		5AAF7D1C6AB61DD298F99026 /* Cocoa.framework */ /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = System/Library/Frameworks/Cocoa.framework; sourceTree = SDKROOT; };
 		5C3778F56F50018C5B0CBF94 /* JucePluginDefines.h */ /* JucePluginDefines.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = JucePluginDefines.h; path = ../../JuceLibraryCode/JucePluginDefines.h; sourceTree = SOURCE_ROOT; };
@@ -124,7 +125,6 @@
 		8EA3AC484062D995192142A8 /* VST3 Manifest Helper */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = juce_vst3_helper; sourceTree = BUILT_PRODUCTS_DIR; };
 		8ECF90A7849DCB0F6EB4DD94 /* juce_data_structures */ /* juce_data_structures */ = {isa = PBXFileReference; lastKnownFileType = folder; name = juce_data_structures; path = "~/JUCE/modules/juce_data_structures"; sourceTree = "<absolute>"; };
 		8FA27F6E0AF2829A3352D669 /* JuceHeader.h */ /* JuceHeader.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = JuceHeader.h; path = ../../JuceLibraryCode/JuceHeader.h; sourceTree = SOURCE_ROOT; };
-		9DB4FD9932650FEFF77A35A5 /* GranularPitchShifter.h */ /* GranularPitchShifter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = GranularPitchShifter.h; path = ../../Source/GranularPitchShifter.h; sourceTree = SOURCE_ROOT; };
 		9E277478EEC6D35F8BD91B10 /* include_juce_audio_devices.mm */ /* include_juce_audio_devices.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = include_juce_audio_devices.mm; path = ../../JuceLibraryCode/include_juce_audio_devices.mm; sourceTree = SOURCE_ROOT; };
 		9E38E835047DA4DBEEDFAF0B /* juce_audio_plugin_client */ /* juce_audio_plugin_client */ = {isa = PBXFileReference; lastKnownFileType = folder; name = juce_audio_plugin_client; path = "~/JUCE/modules/juce_audio_plugin_client"; sourceTree = "<absolute>"; };
 		A3C180BE13DFEBDC96D6C2C0 /* WebKit.framework */ /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
@@ -265,9 +265,9 @@
 				6450E9A91153E557B1ED93CF,
 				770B97DE06EEDFD13C4E64E6,
 				B478837DA8B56B65AE2E2F63,
-				9DB4FD9932650FEFF77A35A5,
 				19F97AF450C9FC1326127017,
 				1D2E1F98C11966D4104820D7,
+				56D6224DB9FB8D7779DBEAC7,
 			);
 			name = Source;
 			sourceTree = "<group>";

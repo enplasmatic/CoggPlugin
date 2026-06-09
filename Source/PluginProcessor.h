@@ -4,7 +4,7 @@
 #include <array>
 #include <atomic>
 #include <functional>
-#include "GranularPitchShifter.h"
+#include "PitchShifter.h"
 #include "TransientMetalShaper.h"
 
 class ScopeComponent;
@@ -53,7 +53,7 @@ public:
     void fillScopeBuffer (ScopeComponent& scope);
 
 private:
-    GranularPitchShifter granularShifter;
+    PitchShifter         pitchShifter;
     TransientMetalShaper transientShaper;
 
     // Per-channel waveshapers (avoids ProcessorDuplicator)

@@ -83,10 +83,11 @@ void GearComponent::paint (juce::Graphics& g)
 
     drawGear (g, cx, cy, outerR, innerR, 12, gearAngle);
 
-    // Hollow centre where knob sits
-    g.setColour (CoggColours::bg);
-    g.fillEllipse (cx - innerR * 0.78f, cy - innerR * 0.78f,
-                   innerR * 1.56f, innerR * 1.56f);
+    // Don't fill the centre — the Grind knob component sits behind and shows through
+    // Just draw the orange ring to define the knob area
+    g.setColour (juce::Colour (0xffcc4400));
+    g.drawEllipse (cx - innerR * 0.78f, cy - innerR * 0.78f,
+                   innerR * 1.56f, innerR * 1.56f, 2.0f);
 }
 
 //==============================================================================
@@ -182,12 +183,37 @@ void CoggLookAndFeel::drawRotarySlider (juce::Graphics& g,
                                          int x, int y, int w, int h,
                                          float sliderPos,
                                          float startAngle, float endAngle,
-                                         juce::Slider&)
+                                         juce::Slider& slider)
 {
     const float cx    = x + w * 0.5f;
     const float cy    = y + h * 0.5f;
     const float r     = juce::jmin (w, h) * 0.5f - 5.0f;
     const float angle = startAngle + sliderPos * (endAngle - startAngle);
+
+    const bool isGrind = (slider.getName() == "GRIND");
+
+    if (isGrind)
+    {
+        // White filled body — clearly visible inside dark gear
+        g.setColour (juce::Colours::white);
+        g.fillEllipse (cx - r, cy - r, r * 2.0f, r * 2.0f);
+
+        // Thick orange arc
+        juce::Path track, fill;
+        track.addCentredArc (cx, cy, r + 3.0f, r + 3.0f, 0.0f, startAngle, endAngle, true);
+        fill .addCentredArc (cx, cy, r + 3.0f, r + 3.0f, 0.0f, startAngle, angle,    true);
+        g.setColour (CoggColours::gearDark);
+        g.strokePath (track, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour (CoggColours::accent);
+        g.strokePath (fill,  juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+        // Dark pointer line
+        const float px = cx + std::cos (angle) * r * 0.6f;
+        const float py = cy + std::sin (angle) * r * 0.6f;
+        g.setColour (CoggColours::bg);
+        g.drawLine (cx, cy, px, py, 3.0f);
+        return;
+    }
 
     juce::Path track, fill;
     track.addCentredArc (cx, cy, r, r, 0.0f, startAngle, endAngle, true);
@@ -248,7 +274,8 @@ CoggAudioEditor::CoggAudioEditor (
       gritAtt    (p.apvts, "harmonics",  gritSlider),
       scatterAtt (p.apvts, "scatter",    scatterSlider),
       metalAtt   (p.apvts, "convMix",    metalSlider),
-      grindAtt   (p.apvts, "drive",      grindSlider),
+      impactAtt  (p.apvts, "impact",     impactSlider),
+      grindAtt   (p.apvts, "grind",      grindSlider),
       upAtt      (p.apvts, "pitchUp",    upFader),
       downAtt    (p.apvts, "pitchDown",  downFader),
       mixAtt     (p.apvts, "mix",        mixFader)
@@ -258,7 +285,16 @@ CoggAudioEditor::CoggAudioEditor (
     setupKnob (gritSlider,    gritLabel,    "GRIT");
     setupKnob (scatterSlider, scatterLabel, "SCATTER");
     setupKnob (metalSlider,   metalLabel,   "METAL");
-    setupKnob (grindSlider,   grindLabel,   "GRIND");
+    setupKnob (impactSlider,  impactLabel,  "IMPACT");
+
+    // Grind knob set up manually — added after gear so it renders on top
+    grindSlider.setSliderStyle (juce::Slider::RotaryVerticalDrag);
+    grindSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    grindSlider.setName ("GRIND");
+    grindLabel.setText ("GRIND", juce::dontSendNotification);
+    grindLabel.setFont (juce::Font (9.5f).boldened());
+    grindLabel.setColour (juce::Label::textColourId, CoggColours::accent);
+    grindLabel.setJustificationType (juce::Justification::centred);
 
     setupFader (upFader,   upLabel,   "UP");
     setupFader (downFader, downLabel, "DOWN");
@@ -266,6 +302,8 @@ CoggAudioEditor::CoggAudioEditor (
 
     addAndMakeVisible (gear);
     addAndMakeVisible (scope);
+    addAndMakeVisible (grindSlider);  // add after gear so it renders on top
+    addAndMakeVisible (grindLabel);
 
     setSize (560, 240);
     startTimerHz (30);
@@ -305,10 +343,11 @@ void CoggAudioEditor::setupFader (juce::Slider& s, juce::Label& l,
 
 void CoggAudioEditor::timerCallback()
 {
+    const float grind   = audioProcessor.apvts.getRawParameterValue ("grind")    ->load();
     const float drive   = audioProcessor.apvts.getRawParameterValue ("drive")    ->load();
     const float grit    = audioProcessor.apvts.getRawParameterValue ("harmonics")->load();
     const float scatter = audioProcessor.apvts.getRawParameterValue ("scatter")  ->load();
-    const float grindNorm = (drive - 1.0f) / 39.0f;
+    const float grindNorm = grind; // 0-1 directly
 
     gear.setGrindValue (grindNorm);
     scope.setGrindValue (grindNorm);
@@ -366,13 +405,14 @@ void CoggAudioEditor::resized()
     const int W = getWidth();
     const int H = getHeight();
     const int labelH = 14;
-    const int knobH  = (H - 20) / 3;
 
-    // Left panel knobs
+    // Left panel knobs — 4 stacked
+    const int knobH = (H - 20) / 4;
     int ky = 10;
-    for (auto pair : { std::make_pair (&gritSlider, &gritLabel),
-                       std::make_pair (&scatterSlider, &scatterLabel),
-                       std::make_pair (&metalSlider, &metalLabel) })
+    for (auto pair : { std::make_pair (&gritSlider,    &gritLabel),
+                       std::make_pair (&scatterSlider,  &scatterLabel),
+                       std::make_pair (&metalSlider,    &metalLabel),
+                       std::make_pair (&impactSlider,   &impactLabel) })
     {
         pair.second->setBounds (0, ky, 120, labelH);
         pair.first ->setBounds (10, ky + labelH, 100, knobH - labelH - 4);
@@ -384,11 +424,12 @@ void CoggAudioEditor::resized()
     const int gearX    = 120 + ((W - 310 - gearSize) / 2);
     gear.setBounds (gearX, 10, gearSize, gearSize);
 
-    const int knobSize = (int) (gearSize * 0.48f);
+    // Grind knob — larger, centred inside gear hole
+    const int knobSize = (int) (gearSize * 0.52f);
     const int knobX    = gearX + (gearSize - knobSize) / 2;
-    const int knobY    = 10   + (gearSize - knobSize) / 2 - 8;
+    const int knobY    = 10   + (gearSize - knobSize) / 2;
     grindSlider.setBounds (knobX, knobY, knobSize, knobSize);
-    grindLabel .setBounds (knobX, knobY + knobSize - 4, knobSize, labelH);
+    grindLabel .setBounds (gearX, 10 + gearSize - 20, gearSize, 16);
 
     // Right panel
     const int rpX    = W - 188;

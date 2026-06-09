@@ -8,6 +8,7 @@ CoggAudioProcessor::createParameterLayout()
 {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
 
+    // Helper for normal visible parameters
     auto makeParam = [] (const juce::String& id, const juce::String& name,
                          juce::NormalisableRange<float> range, float def)
     {
@@ -15,20 +16,35 @@ CoggAudioProcessor::createParameterLayout()
             juce::ParameterID (id, 1), name, range, def);
     };
 
-    params.push_back (makeParam ("drive",      "Drive",      juce::NormalisableRange<float> (1.0f,   40.0f,  0.1f),  8.0f));
-    params.push_back (makeParam ("harmonics",  "Harmonics",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.4f));
-    params.push_back (makeParam ("scatter",    "Scatter",    juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.2f));
-    params.push_back (makeParam ("convMix",    "Metal Rev",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.35f));
-    params.push_back (makeParam ("brightness", "Brightness", juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.6f));
-    params.push_back (makeParam ("pitchUp",    "Pitch Up",   juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),  12.0f));
-    params.push_back (makeParam ("pitchDown",  "Pitch Down", juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),  12.0f));
-    params.push_back (makeParam ("detuneHz",   "Detune",     juce::NormalisableRange<float> (0.0f,   20.0f,  0.1f),  2.0f));
-    params.push_back (makeParam ("grainMs",    "Grain ms",   juce::NormalisableRange<float> (10.0f,  200.0f, 1.0f),  60.0f));
-    params.push_back (makeParam ("upMix",      "Up Mix",     juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.5f));
-    params.push_back (makeParam ("downMix",    "Down Mix",   juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.5f));
-    params.push_back (makeParam ("pitchDry",   "Pitch Dry",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.3f));
-    params.push_back (makeParam ("outputGain", "Output",     juce::NormalisableRange<float> (-24.0f, 12.0f,  0.1f), -3.0f));
-    params.push_back (makeParam ("mix",        "Dry/Wet",    juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 1.0f));
+    // Helper for hidden/internal parameters — not automatable, randomize ignores them
+    auto makeHidden = [] (const juce::String& id, const juce::String& name,
+                          juce::NormalisableRange<float> range, float def)
+    {
+        juce::AudioParameterFloatAttributes attr;
+        attr = attr.withAutomatable (false);
+        return std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID (id, 1), name, range, def, attr);
+    };
+
+    // ── Visible knobs (these appear in FL randomize) ───────────────────────────
+    params.push_back (makeParam  ("grind",      "Grind",      juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.3f));
+    params.push_back (makeParam  ("impact",     "Impact",     juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.4f));
+    params.push_back (makeParam  ("drive",      "Drive",      juce::NormalisableRange<float> (1.0f,   40.0f,  0.1f),  8.0f));
+    params.push_back (makeParam  ("harmonics",  "Harmonics",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.4f));
+    params.push_back (makeParam  ("scatter",    "Scatter",    juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.2f));
+    params.push_back (makeParam  ("convMix",    "Metal Rev",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.35f));
+    params.push_back (makeParam  ("pitchUp",    "Pitch Up",   juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),  12.0f));
+    params.push_back (makeParam  ("pitchDown",  "Pitch Down", juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),  12.0f));
+    params.push_back (makeParam  ("mix",        "Dry/Wet",    juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 1.0f));
+
+    // ── Hidden internal parameters (randomize ignores these) ──────────────────
+    params.push_back (makeHidden ("brightness", "Brightness", juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.6f));
+    params.push_back (makeHidden ("detuneHz",   "Detune",     juce::NormalisableRange<float> (0.0f,   20.0f,  0.1f),  2.0f));
+    params.push_back (makeHidden ("grainMs",    "Grain ms",   juce::NormalisableRange<float> (10.0f,  200.0f, 1.0f),  60.0f));
+    params.push_back (makeHidden ("upMix",      "Up Mix",     juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.5f));
+    params.push_back (makeHidden ("downMix",    "Down Mix",   juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.5f));
+    params.push_back (makeHidden ("pitchDry",   "Pitch Dry",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.3f));
+    params.push_back (makeHidden ("outputGain", "Output",     juce::NormalisableRange<float> (-24.0f, 12.0f,  0.1f), -3.0f));
 
     return { params.begin(), params.end() };
 }
@@ -92,6 +108,7 @@ void CoggAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     stereoSpec.numChannels      = (juce::uint32) numCh;
 
     granularShifter.prepare (sampleRate, samplesPerBlock, numCh);
+    transientShaper.prepare (sampleRate, samplesPerBlock, numCh);
 
     for (int ch = 0; ch < 2; ++ch)
     {
@@ -112,6 +129,7 @@ void CoggAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 void CoggAudioProcessor::releaseResources()
 {
     granularShifter.reset();
+    transientShaper.reset();
     for (int ch = 0; ch < 2; ++ch)
     {
         harmonicShaper[ch].reset();
@@ -153,8 +171,17 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     gp.dryMix        = apvts.getRawParameterValue ("pitchDry") ->load();
     granularShifter.setParameters (gp);
 
-    const float drive     = apvts.getRawParameterValue ("drive")     ->load();
-    const float harmonics = apvts.getRawParameterValue ("harmonics") ->load();
+    const float grind     = apvts.getRawParameterValue ("grind")     ->load();
+    const float impact    = apvts.getRawParameterValue ("impact")    ->load();
+
+    // ...set transient params
+    TransientMetalShaper::Parameters tp;
+    tp.impact     = impact;
+    tp.brightness = apvts.getRawParameterValue ("brightness")->load();
+    tp.decay      = 0.5f;
+    tp.threshold  = 0.3f;
+    transientShaper.setParameters (tp);
+    const float harmonics = apvts.getRawParameterValue ("harmonics") ->load() + grind * 0.4f;
     const float convMix   = apvts.getRawParameterValue ("convMix")   ->load();
     const float outGainDb = apvts.getRawParameterValue ("outputGain")->load();
     const float mix       = apvts.getRawParameterValue ("mix")       ->load();
@@ -166,6 +193,10 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 
     // Stage 1: Granular pitch shift
     granularShifter.process (buffer);
+
+    // Stage 1b: Metallic transient shaper — adds clank on note attacks
+    if (impact > 0.001f)
+        transientShaper.process (buffer);
 
     // Stage 2: Harmonic saturation — per channel
     if (harmonics > 0.001f)

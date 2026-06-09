@@ -103,7 +103,12 @@ public:
                 // so grains don't pick up stale audio from previous notes
                 float writeSample = data[i];
                 if (inputEnv[ch] < 0.001f)
-                    writeSample = circBuf[ch][writePos[ch]] * 0.92f; // fast decay
+                {
+                    writeSample = circBuf[ch][writePos[ch]] * 0.3f; // very fast decay
+                    // Kill all active grains so nothing plays through
+                    for (auto& g : grains[ch])
+                        g.active = false;
+                }
 
                 // Write to circular buffer
                 circBuf[ch][writePos[ch]] = writeSample;

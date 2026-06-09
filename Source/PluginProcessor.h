@@ -5,6 +5,7 @@
 #include <atomic>
 #include <functional>
 #include "GranularPitchShifter.h"
+#include "TransientMetalShaper.h"
 
 class ScopeComponent;
 
@@ -53,6 +54,7 @@ public:
 
 private:
     GranularPitchShifter granularShifter;
+    TransientMetalShaper transientShaper;
 
     // Per-channel waveshapers (avoids ProcessorDuplicator)
     std::array<juce::dsp::WaveShaper<float>, 2> harmonicShaper;

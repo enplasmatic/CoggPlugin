@@ -173,6 +173,10 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     const float outGainDb = apvts.getRawParameterValue ("outputGain")->load();
     const float mix       = apvts.getRawParameterValue ("mix")      ->load();
 
+    // Hard bypass — if mix is essentially zero, skip all processing entirely
+    if (mix < 0.005f)
+        return;
+
     // Transient shaper params — impact scales to full metal snare character
     TransientMetalShaper::Parameters tp;
     tp.impact     = impact;
@@ -268,10 +272,9 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         buffer.addFrom (ch, 0, dryBuffer, ch, 0, numSamples, 1.0f - mix);
     }
 
-    // Stage 8: Noise gate — follow input envelope, close when silent
-    // This kills the convolution ringing tail after the input stops
+    // Stage 8: Noise gate + full buffer clear when silent
     {
-        const float* inputSig  = dryBuffer.getReadPointer (0);
+        const float* inputSig   = dryBuffer.getReadPointer (0);
         const float attackCoef  = 1.0f - std::exp (-1.0f / (kGateAttack  * (float) currentSampleRate));
         const float releaseCoef = 1.0f - std::exp (-1.0f / (kGateRelease * (float) currentSampleRate));
 
@@ -288,6 +291,15 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 
             for (int ch = 0; ch < numCh; ++ch)
                 buffer.getWritePointer (ch)[i] *= gateGain;
+        }
+
+        // If input has been silent long enough, hard-reset all delay buffers
+        // This prevents stale audio repeating after playback stops
+        if (gateEnv < kGateThresh * 0.01f)
+        {
+            pitchShifter.reset();
+            transientShaper.reset();
+            dryBuffer.clear();
         }
     }
 
@@ -338,6 +350,19 @@ void CoggAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 {
     return new CoggAudioProcessor();
+}
+
+//==============================================================================
+void CoggAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer,
+                                                juce::MidiBuffer&)
+{
+    // Clear all internal buffers when bypassed so nothing bleeds through
+    // when playback restarts
+    pitchShifter.reset();
+    transientShaper.reset();
+    gateEnv = 0.0f;
+    dryBuffer.clear();
+    buffer.clear();
 }
 
 //==============================================================================

@@ -288,6 +288,8 @@ CoggAudioEditor::CoggAudioEditor (
     // Grind knob set up manually — added after gear so it renders on top
     grindSlider.setSliderStyle (juce::Slider::RotaryVerticalDrag);
     grindSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
+    grindSlider.setRotaryParameters (juce::MathConstants<float>::pi * 1.25f,
+                                     juce::MathConstants<float>::pi * 2.75f, true);
     grindSlider.setName ("GRIND");
     grindLabel.setText ("GRIND", juce::dontSendNotification);
     grindLabel.setFont (juce::Font (9.5f).boldened());
@@ -318,6 +320,8 @@ void CoggAudioEditor::setupKnob (juce::Slider& s, juce::Label& l,
 {
     s.setSliderStyle (juce::Slider::RotaryVerticalDrag);
     s.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 50, 14);
+    s.setRotaryParameters (juce::MathConstants<float>::pi * 1.25f,
+                           juce::MathConstants<float>::pi * 2.75f, true);
     addAndMakeVisible (s);
     l.setText (text, juce::dontSendNotification);
     l.setFont (juce::Font (9.5f).boldened());

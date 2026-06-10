@@ -22,7 +22,8 @@ public:
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
    #endif
 
-    void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlock         (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -71,8 +72,8 @@ private:
     // Noise gate — kills wet tail when input is silent
     float gateEnv = 0.0f;
     static constexpr float kGateAttack  = 0.001f;  // fast open
-    static constexpr float kGateRelease = 0.15f;   // 150ms close
-    static constexpr float kGateThresh  = 0.0001f; // -80dB threshold
+    static constexpr float kGateRelease = 0.05f;   // 50ms close — faster cut
+    static constexpr float kGateThresh  = 0.0001f;
 
     void loadMetalIR();
 

@@ -185,11 +185,16 @@ void CoggLookAndFeel::drawRotarySlider (juce::Graphics& g,
                                          float startAngle, float endAngle,
                                          juce::Slider& slider)
 {
+//    startAngle = startAngle + 2 * juce::MathConstants<float>::halfPi;
+//    endAngle = endAngle + 2 * juce::MathConstants<float>::halfPi;
+    const float hpi = juce::MathConstants<float>::halfPi;
+    startAngle -= hpi;
+    endAngle -= hpi;
     const float cx    = x + w * 0.5f;
     const float cy    = y + h * 0.5f;
     const float r     = juce::jmin (w, h) * 0.5f - 5.0f;
     const float angle = startAngle + sliderPos * (endAngle - startAngle);
-
+    
     const bool isGrind = (slider.getName() == "GRIND");
 
     if (isGrind)
@@ -200,8 +205,8 @@ void CoggLookAndFeel::drawRotarySlider (juce::Graphics& g,
 
         // Thick orange arc
         juce::Path track, fill;
-        track.addCentredArc (cx, cy, r + 3.0f, r + 3.0f, 0.0f, startAngle, endAngle, true);
-        fill .addCentredArc (cx, cy, r + 3.0f, r + 3.0f, 0.0f, startAngle, angle,    true);
+        track.addCentredArc (cx, cy, r + 3.0f, r + 3.0f, 0.0f, startAngle+hpi, endAngle+hpi, true);
+        fill .addCentredArc (cx, cy, r + 3.0f, r + 3.0f, 0.0f, startAngle+hpi, angle+hpi,    true);
         g.setColour (CoggColours::gearDark);
         g.strokePath (track, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         g.setColour (CoggColours::accent);
@@ -216,8 +221,8 @@ void CoggLookAndFeel::drawRotarySlider (juce::Graphics& g,
     }
 
     juce::Path track, fill;
-    track.addCentredArc (cx, cy, r, r, 0.0f, startAngle, endAngle, true);
-    fill .addCentredArc (cx, cy, r, r, 0.0f, startAngle, angle,    true);
+    track.addCentredArc (cx, cy, r, r, 0.0f, startAngle+hpi, endAngle+hpi, true);
+    fill .addCentredArc (cx, cy, r, r, 0.0f, startAngle+hpi, angle+hpi,    true);
 
     g.setColour (CoggColours::knobTrack);
     g.strokePath (track, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));

@@ -37,13 +37,15 @@ jobs:
 
       - name: Find VST3
         run: |
-          Get-ChildItem -Recurse -Filter "*.vst3" build/ | Select-Object FullName
+          Get-ChildItem -Recurse -Filter "*.vst3" | Select-Object FullName
 
       - name: Upload VST3
         uses: actions/upload-artifact@v4
         with:
           name: Cogg-Windows-VST3
-          path: build/**/*.vst3
+          path: |
+            **/*.vst3
+            **/_CPack_Packages/**/*.vst3
           if-no-files-found: warn
 
   build-mac:

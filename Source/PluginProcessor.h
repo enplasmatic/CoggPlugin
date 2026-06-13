@@ -14,7 +14,7 @@ class CoggAudioProcessor : public juce::AudioProcessor
 public:
     CoggAudioProcessor();
     ~CoggAudioProcessor() override;
-
+    
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override;
 

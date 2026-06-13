@@ -320,6 +320,13 @@ CoggAudioEditor::~CoggAudioEditor()
     setLookAndFeel (nullptr);
 }
 
+void CoggAudioEditor::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isRightButtonDown())
+        if (auto* slider = dynamic_cast<juce::Slider*> (e.eventComponent))
+            slider->showTextBox();
+}
+
 void CoggAudioEditor::setupKnob (juce::Slider& s, juce::Label& l,
                                                    const juce::String& text)
 {
@@ -327,6 +334,8 @@ void CoggAudioEditor::setupKnob (juce::Slider& s, juce::Label& l,
     s.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 50, 14);
     s.setRotaryParameters (juce::MathConstants<float>::pi * 1.25f,
                            juce::MathConstants<float>::pi * 2.75f, true);
+    s.addMouseListener (this, false);
+
     addAndMakeVisible (s);
     l.setText (text, juce::dontSendNotification);
     l.setFont (juce::Font (9.5f).boldened());
@@ -385,7 +394,7 @@ void CoggAudioEditor::paint (juce::Graphics& g)
 
     g.setColour (CoggColours::textDim);
     g.setFont (juce::Font (8.0f));
-    g.drawText ("MODEL CG-74", W - 186, 30, 182, 12, juce::Justification::centredRight);
+    g.drawText ("BY PLASMATIC", W - 186, 30, 182, 12, juce::Justification::centredRight);
 
     // Rivets
     const int rivetPositions[][2] = {

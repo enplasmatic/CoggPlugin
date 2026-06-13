@@ -67,6 +67,8 @@ class CoggAudioEditor : public juce::AudioProcessorEditor,
                                          public juce::Timer
 {
 public:
+    void mouseDown (const juce::MouseEvent& e) override;
+
     explicit CoggAudioEditor (CoggAudioProcessor&);
     ~CoggAudioEditor() override;
     void paint   (juce::Graphics&) override;

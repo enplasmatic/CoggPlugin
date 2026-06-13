@@ -1,6 +1,7 @@
 # Cogg
-Sound metallicizer and industrializer plugin for FL Studio using C++ and JUCE
-Download for FREE here: https://plasma-hype.itch.io/cogg
+Download for FREE here: https://plasma-hype.itch.io/cogg.
+
+COGG is a sound metallicizer and industrializer plugin for FL Studio using C++ and JUCE.
 
 # COGG by Plasmatic
 

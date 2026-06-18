@@ -37,10 +37,18 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel
 
+      - name: List all build output (debug)
+        shell: powershell
+        run: |
+          Write-Output "=== Searching entire repo for .vst3 ==="
+          Get-ChildItem -Path . -Recurse -Filter "*.vst3" -ErrorAction SilentlyContinue | ForEach-Object { Write-Output $_.FullName }
+          Write-Output "=== Full build/ directory tree (first 200 entries) ==="
+          Get-ChildItem -Path build -Recurse -ErrorAction SilentlyContinue | Select-Object -First 200 | ForEach-Object { Write-Output $_.FullName }
+
       - name: Find VST3 and verify architecture
         shell: powershell
         run: |
-          $vst3Files = Get-ChildItem -Path build -Recurse -Filter "*.vst3" -Directory
+          $vst3Files = Get-ChildItem -Path build -Recurse -Filter "*.vst3" -Directory -ErrorAction SilentlyContinue
           foreach ($v in $vst3Files) {
             Write-Output "Found VST3 bundle: $($v.FullName)"
             $binary = Get-ChildItem -Path $v.FullName -Recurse -File | Where-Object { $_.Extension -in ".vst3", ".dll" } | Select-Object -First 1
@@ -53,6 +61,9 @@ jobs:
               elseif ($machine -eq 0x14c) { Write-Output "Architecture: x86 (32-bit) - WRONG, NEEDS FIX" }
               else { Write-Output "Architecture: unknown machine code 0x$($machine.ToString('X'))" }
             }
+          }
+          if ($vst3Files.Count -eq 0) {
+            Write-Output "NO VST3 BUNDLES FOUND under build/ -- see directory listing above"
           }
 
       - name: Upload VST3

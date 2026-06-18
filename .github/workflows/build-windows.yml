@@ -38,14 +38,22 @@ jobs:
         run: cmake --build build --config Release --parallel
 
       - name: Find VST3 and verify architecture
-        shell: cmd
+        shell: powershell
         run: |
-          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
-          dir /s /b build\*.vst3
-          for /f "delims=" %%i in ('dir /s /b build\*.vst3') do (
-            echo Found: %%i
-            dumpbin /headers "%%i" | findstr machine
-          )
+          $vst3Files = Get-ChildItem -Path build -Recurse -Filter "*.vst3" -Directory
+          foreach ($v in $vst3Files) {
+            Write-Output "Found VST3 bundle: $($v.FullName)"
+            $binary = Get-ChildItem -Path $v.FullName -Recurse -File | Where-Object { $_.Extension -in ".vst3", ".dll" } | Select-Object -First 1
+            if ($binary) {
+              Write-Output "Binary: $($binary.FullName)"
+              $bytes = [System.IO.File]::ReadAllBytes($binary.FullName)
+              $peOffset = [System.BitConverter]::ToInt32($bytes, 60)
+              $machine = [System.BitConverter]::ToUInt16($bytes, $peOffset + 4)
+              if ($machine -eq 0x8664) { Write-Output "Architecture: x64 (64-bit) - CORRECT" }
+              elseif ($machine -eq 0x14c) { Write-Output "Architecture: x86 (32-bit) - WRONG, NEEDS FIX" }
+              else { Write-Output "Architecture: unknown machine code 0x$($machine.ToString('X'))" }
+            }
+          }
 
       - name: Upload VST3
         uses: actions/upload-artifact@v4

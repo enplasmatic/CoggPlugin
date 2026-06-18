@@ -35,15 +35,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
-        run: cmake --build build --config Release --parallel
-
-      - name: List all build output (debug)
-        shell: powershell
-        run: |
-          Write-Output "=== Searching entire repo for .vst3 ==="
-          Get-ChildItem -Path . -Recurse -Filter "*.vst3" -ErrorAction SilentlyContinue | ForEach-Object { Write-Output $_.FullName }
-          Write-Output "=== Full build/ directory tree (first 200 entries) ==="
-          Get-ChildItem -Path build -Recurse -ErrorAction SilentlyContinue | Select-Object -First 200 | ForEach-Object { Write-Output $_.FullName }
+        run: cmake --build build --config Release --target Cogg_VST3 --parallel
 
       - name: Find VST3 and verify architecture
         shell: powershell

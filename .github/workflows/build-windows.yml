@@ -38,23 +38,20 @@ jobs:
         run: cmake --build build --config Release --parallel
 
       - name: Find VST3 and verify architecture
+        shell: cmd
         run: |
-          $vst3 = Get-ChildItem -Recurse -Filter "*.vst3" | Select-Object -First 1
-          Write-Output "Found: $($vst3.FullName)"
-          $dll = Get-ChildItem -Path $vst3.FullName -Recurse -Filter "*.vst3" -File | Select-Object -First 1
-          if (-not $dll) {
-            $dll = Get-ChildItem -Path $vst3.FullName -Recurse -Filter "*.dll" -File | Select-Object -First 1
-          }
-          Write-Output "Binary: $($dll.FullName)"
-          dumpbin /headers "$($dll.FullName)" | Select-String "machine"
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
+          dir /s /b build\*.vst3
+          for /f "delims=" %%i in ('dir /s /b build\*.vst3') do (
+            echo Found: %%i
+            dumpbin /headers "%%i" | findstr machine
+          )
 
       - name: Upload VST3
         uses: actions/upload-artifact@v4
         with:
           name: Cogg-Windows-VST3
-          path: |
-            **/*.vst3
-            **/_CPack_Packages/**/*.vst3
+          path: build/**/*.vst3
           if-no-files-found: warn
 
   build-mac:

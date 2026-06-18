@@ -35,7 +35,12 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release
 
       - name: List CMake targets
-        run: cmake --build build --config Release --target help
+        shell: powershell
+        run: |
+          Write-Output "=== All .vcxproj files generated ==="
+          Get-ChildItem -Path build -Recurse -Filter "*.vcxproj" | ForEach-Object { Write-Output $_.Name }
+          Write-Output "=== Projects listed in JUCE.sln ==="
+          Select-String -Path "build\JUCE.sln" -Pattern '^Project\(' | ForEach-Object { Write-Output $_.Line }
 
       - name: Build
         run: cmake --build build --config Release --target Cogg_VST3 --parallel

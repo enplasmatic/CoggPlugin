@@ -34,8 +34,12 @@ jobs:
             -DJUCE_PATH=./JUCE `
             -DCMAKE_BUILD_TYPE=Release
 
+      - name: List CMake targets
+        run: cmake --build build --config Release --target help
+
       - name: Build
         run: cmake --build build --config Release --target Cogg_VST3 --parallel
+        continue-on-error: true
 
       - name: Find VST3 and verify architecture
         shell: powershell

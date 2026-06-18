@@ -17,6 +17,12 @@ else()
     FetchContent_MakeAvailable(JUCE)
 endif()
 
+if(APPLE)
+    set(COGG_FORMATS AU VST3 Standalone)
+else()
+    set(COGG_FORMATS VST3 Standalone)
+endif()
+
 juce_add_plugin(Cogg
     COMPANY_NAME            "plasmatic"
     IS_SYNTH                FALSE
@@ -27,7 +33,7 @@ juce_add_plugin(Cogg
     COPY_PLUGIN_AFTER_BUILD FALSE
     PLUGIN_MANUFACTURER_CODE Manu
     PLUGIN_CODE             Gfv4
-    FORMATS                 AU VST3 Standalone
+    FORMATS                 ${COGG_FORMATS}
     PRODUCT_NAME            "Cogg"
 )
 

@@ -9,7 +9,7 @@ on:
 
 jobs:
   build-windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
 
     steps:
       - name: Checkout code
@@ -28,16 +28,25 @@ jobs:
 
       - name: Configure CMake
         run: |
-          cmake -B build -A x64 `
+          cmake -B build `
+            -G "Visual Studio 17 2022" `
+            -A x64 `
             -DJUCE_PATH=./JUCE `
             -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      - name: Find VST3
+      - name: Find VST3 and verify architecture
         run: |
-          Get-ChildItem -Recurse -Filter "*.vst3" | Select-Object FullName
+          $vst3 = Get-ChildItem -Recurse -Filter "*.vst3" | Select-Object -First 1
+          Write-Output "Found: $($vst3.FullName)"
+          $dll = Get-ChildItem -Path $vst3.FullName -Recurse -Filter "*.vst3" -File | Select-Object -First 1
+          if (-not $dll) {
+            $dll = Get-ChildItem -Path $vst3.FullName -Recurse -Filter "*.dll" -File | Select-Object -First 1
+          }
+          Write-Output "Binary: $($dll.FullName)"
+          dumpbin /headers "$($dll.FullName)" | Select-String "machine"
 
       - name: Upload VST3
         uses: actions/upload-artifact@v4

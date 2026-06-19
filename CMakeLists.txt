@@ -3,11 +3,9 @@ project(Cogg VERSION 1.0.0)
 
 set(CMAKE_CXX_STANDARD 17)
 
-# ── JUCE path — override with -DJUCE_PATH=/path/to/JUCE ─────────────────────
 if(DEFINED JUCE_PATH)
     add_subdirectory(${JUCE_PATH} JUCE)
 else()
-    # Fallback: FetchContent if no path provided
     include(FetchContent)
     FetchContent_Declare(
         JUCE
@@ -16,8 +14,6 @@ else()
     )
     FetchContent_MakeAvailable(JUCE)
 endif()
-
-message(FATAL_ERROR ">>> REACHED THIS LINE BEFORE juce_add_plugin - JUCE_PATH=${JUCE_PATH} APPLE=${APPLE} <<<")
 
 if(APPLE)
     set(COGG_FORMATS AU VST3 Standalone)

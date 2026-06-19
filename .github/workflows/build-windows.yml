@@ -3,9 +3,7 @@ name: Build Windows VST3
 on:
   push:
     branches: [ main ]
-  pull_request:
-    branches: [ main ]
-  workflow_dispatch:  # allows manual trigger from GitHub Actions tab
+  workflow_dispatch:
 
 jobs:
   build-windows:
@@ -24,65 +22,27 @@ jobs:
 
       - name: Clone JUCE
         if: steps.cache-juce.outputs.cache-hit != 'true'
+        shell: bash
         run: git clone --branch 8.0.13 --depth 1 https://github.com/juce-framework/JUCE.git
 
-      - name: Show actual CMakeLists.txt content
-        shell: powershell
-        run: |
-          Write-Output "=== Current directory ==="
-          Get-Location
-          Write-Output "=== Files in root ==="
-          Get-ChildItem -Filter "CMakeLists.txt" -Recurse | ForEach-Object { Write-Output $_.FullName }
-          Write-Output "=== Content of root CMakeLists.txt ==="
-          Get-Content -Path "CMakeLists.txt" -Raw
-
       - name: Configure CMake
-        run: |
-          cmake -B build `
-            -G "Visual Studio 17 2022" `
-            -A x64 `
-            -DJUCE_PATH=./JUCE `
-            -DCMAKE_BUILD_TYPE=Release
-
-      - name: List CMake targets
-        shell: powershell
-        run: |
-          Write-Output "=== All .vcxproj files generated ==="
-          Get-ChildItem -Path build -Recurse -Filter "*.vcxproj" | ForEach-Object { Write-Output $_.Name }
-          Write-Output "=== Projects listed in JUCE.sln ==="
-          Select-String -Path "build\JUCE.sln" -Pattern '^Project\(' | ForEach-Object { Write-Output $_.Line }
+        shell: bash
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64 -DJUCE_PATH=./JUCE -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
-        run: cmake --build build --config Release --target Cogg_VST3 --parallel
-        continue-on-error: true
+        shell: bash
+        run: cmake --build build --config Release --target Cogg_VST3 --parallel 4
 
-      - name: Find VST3 and verify architecture
-        shell: powershell
-        run: |
-          $vst3Files = Get-ChildItem -Path build -Recurse -Filter "*.vst3" -Directory -ErrorAction SilentlyContinue
-          foreach ($v in $vst3Files) {
-            Write-Output "Found VST3 bundle: $($v.FullName)"
-            $binary = Get-ChildItem -Path $v.FullName -Recurse -File | Where-Object { $_.Extension -in ".vst3", ".dll" } | Select-Object -First 1
-            if ($binary) {
-              Write-Output "Binary: $($binary.FullName)"
-              $bytes = [System.IO.File]::ReadAllBytes($binary.FullName)
-              $peOffset = [System.BitConverter]::ToInt32($bytes, 60)
-              $machine = [System.BitConverter]::ToUInt16($bytes, $peOffset + 4)
-              if ($machine -eq 0x8664) { Write-Output "Architecture: x64 (64-bit) - CORRECT" }
-              elseif ($machine -eq 0x14c) { Write-Output "Architecture: x86 (32-bit) - WRONG, NEEDS FIX" }
-              else { Write-Output "Architecture: unknown machine code 0x$($machine.ToString('X'))" }
-            }
-          }
-          if ($vst3Files.Count -eq 0) {
-            Write-Output "NO VST3 BUNDLES FOUND under build/ -- see directory listing above"
-          }
+      - name: Locate VST3 output
+        shell: bash
+        run: find build -iname "*.vst3" -print
 
       - name: Upload VST3
         uses: actions/upload-artifact@v4
         with:
           name: Cogg-Windows-VST3
           path: build/**/*.vst3
-          if-no-files-found: warn
+          if-no-files-found: error
 
   build-mac:
     runs-on: macos-latest
@@ -103,10 +63,7 @@ jobs:
         run: git clone --branch 8.0.13 --depth 1 https://github.com/juce-framework/JUCE.git
 
       - name: Configure CMake
-        run: |
-          cmake -B build \
-            -DJUCE_PATH=./JUCE \
-            -DCMAKE_BUILD_TYPE=Release
+        run: cmake -B build -DJUCE_PATH=./JUCE -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
         run: cmake --build build --config Release --parallel

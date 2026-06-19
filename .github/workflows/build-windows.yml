@@ -63,7 +63,7 @@ jobs:
         run: git clone --branch 8.0.13 --depth 1 https://github.com/juce-framework/JUCE.git
 
       - name: Configure CMake
-        run: cmake -B build -DJUCE_PATH=./JUCE -DCMAKE_BUILD_TYPE=Release
+        run: cmake -B build -DJUCE_PATH=./JUCE -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
 
       - name: Build
         run: cmake --build build --config Release --parallel

@@ -17,15 +17,13 @@ else()
     FetchContent_MakeAvailable(JUCE)
 endif()
 
-message(STATUS ">>> BEFORE juce_add_plugin call <<<")
+message(FATAL_ERROR ">>> REACHED THIS LINE BEFORE juce_add_plugin - JUCE_PATH=${JUCE_PATH} APPLE=${APPLE} <<<")
 
 if(APPLE)
     set(COGG_FORMATS AU VST3 Standalone)
 else()
     set(COGG_FORMATS VST3 Standalone)
 endif()
-
-message(STATUS ">>> COGG_FORMATS = ${COGG_FORMATS} <<<")
 
 juce_add_plugin(Cogg
     COMPANY_NAME            "plasmatic"
@@ -40,14 +38,6 @@ juce_add_plugin(Cogg
     FORMATS                 ${COGG_FORMATS}
     PRODUCT_NAME            "Cogg"
 )
-
-message(STATUS ">>> AFTER juce_add_plugin call - target Cogg should now exist <<<")
-
-if(TARGET Cogg)
-    message(STATUS ">>> CONFIRMED: Cogg target exists <<<")
-else()
-    message(STATUS ">>> ERROR: Cogg target does NOT exist <<<")
-endif()
 
 target_sources(Cogg
     PRIVATE

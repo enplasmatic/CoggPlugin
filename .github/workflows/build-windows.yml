@@ -26,6 +26,16 @@ jobs:
         if: steps.cache-juce.outputs.cache-hit != 'true'
         run: git clone --branch 8.0.13 --depth 1 https://github.com/juce-framework/JUCE.git
 
+      - name: Show actual CMakeLists.txt content
+        shell: powershell
+        run: |
+          Write-Output "=== Current directory ==="
+          Get-Location
+          Write-Output "=== Files in root ==="
+          Get-ChildItem -Filter "CMakeLists.txt" -Recurse | ForEach-Object { Write-Output $_.FullName }
+          Write-Output "=== Content of root CMakeLists.txt ==="
+          Get-Content -Path "CMakeLists.txt" -Raw
+
       - name: Configure CMake
         run: |
           cmake -B build `

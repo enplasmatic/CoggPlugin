@@ -68,6 +68,23 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel
 
+      # ── Pre-sign + de-quarantine so users don't need to run Terminal commands ──
+      - name: Ad-hoc sign VST3
+        run: |
+          VST3_PATH=$(find build -iname "*.vst3" -type d | head -n 1)
+          echo "Signing: $VST3_PATH"
+          codesign --force --deep --sign - "$VST3_PATH"
+          xattr -cr "$VST3_PATH"
+
+      - name: Ad-hoc sign AU
+        run: |
+          AU_PATH=$(find build -iname "*.component" -type d | head -n 1)
+          if [ -n "$AU_PATH" ]; then
+            echo "Signing: $AU_PATH"
+            codesign --force --deep --sign - "$AU_PATH"
+            xattr -cr "$AU_PATH"
+          fi
+
       - name: Upload VST3
         uses: actions/upload-artifact@v4
         with:

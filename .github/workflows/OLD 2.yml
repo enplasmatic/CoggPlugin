@@ -1,0 +1,83 @@
+name: Build Windows VST3
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        id: cache-juce
+        with:
+          path: JUCE
+          key: juce-8.0.13
+
+      - name: Clone JUCE
+        if: steps.cache-juce.outputs.cache-hit != 'true'
+        shell: bash
+        run: git clone --branch 8.0.13 --depth 1 https://github.com/juce-framework/JUCE.git
+
+      - name: Configure CMake
+        shell: bash
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64 -DJUCE_PATH=./JUCE -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        shell: bash
+        run: cmake --build build --config Release --target Cogg_VST3 --parallel 4
+
+      - name: Locate VST3 output
+        shell: bash
+        run: find build -iname "*.vst3" -print
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cogg-Windows-VST3
+          path: build/**/*.vst3
+          if-no-files-found: error
+
+  build-mac:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        id: cache-juce
+        with:
+          path: JUCE
+          key: juce-8.0.13
+
+      - name: Clone JUCE
+        if: steps.cache-juce.outputs.cache-hit != 'true'
+        run: git clone --branch 8.0.13 --depth 1 https://github.com/juce-framework/JUCE.git
+
+      - name: Configure CMake
+        run: cmake -B build -DJUCE_PATH=./JUCE -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cogg-Mac-VST3
+          path: build/**/*.vst3
+          if-no-files-found: warn
+
+      - name: Upload AU
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cogg-Mac-AU
+          path: build/**/*.component
+          if-no-files-found: warn

@@ -83,8 +83,6 @@ void GearComponent::paint (juce::Graphics& g)
 
     drawGear (g, cx, cy, outerR, innerR, 12, gearAngle);
 
-    // Don't fill the centre — the Grind knob component sits behind and shows through
-    // Just draw the orange ring to define the knob area
     g.setColour (juce::Colour (0xffcc4400));
     g.drawEllipse (cx - innerR * 0.78f, cy - innerR * 0.78f,
                    innerR * 1.56f, innerR * 1.56f, 2.0f);
@@ -177,6 +175,17 @@ CoggLookAndFeel::CoggLookAndFeel()
     setColour (juce::Slider::textBoxBackgroundColourId,    juce::Colour (0xff141414));
     setColour (juce::Slider::textBoxOutlineColourId,       CoggColours::divider);
     setColour (juce::Label::textColourId,                  CoggColours::textDim);
+
+    // Preset bar widget colours
+    setColour (juce::ComboBox::backgroundColourId,         juce::Colour (0xff232323));
+    setColour (juce::ComboBox::textColourId,                CoggColours::textBright);
+    setColour (juce::ComboBox::outlineColourId,             CoggColours::divider);
+    setColour (juce::ComboBox::arrowColourId,               CoggColours::accent);
+    setColour (juce::PopupMenu::backgroundColourId,         juce::Colour (0xff1e1e1e));
+    setColour (juce::PopupMenu::textColourId,               CoggColours::textBright);
+    setColour (juce::PopupMenu::highlightedBackgroundColourId, CoggColours::accent);
+    setColour (juce::TextButton::buttonColourId,            juce::Colour (0xff232323));
+    setColour (juce::TextButton::textColourOffId,           CoggColours::textBright);
 }
 
 void CoggLookAndFeel::drawRotarySlider (juce::Graphics& g,
@@ -185,8 +194,6 @@ void CoggLookAndFeel::drawRotarySlider (juce::Graphics& g,
                                          float startAngle, float endAngle,
                                          juce::Slider& slider)
 {
-//    startAngle = startAngle + 2 * juce::MathConstants<float>::halfPi;
-//    endAngle = endAngle + 2 * juce::MathConstants<float>::halfPi;
     const float hpi = juce::MathConstants<float>::halfPi;
     startAngle -= hpi;
     endAngle -= hpi;
@@ -194,16 +201,14 @@ void CoggLookAndFeel::drawRotarySlider (juce::Graphics& g,
     const float cy    = y + h * 0.5f;
     const float r     = juce::jmin (w, h) * 0.5f - 5.0f;
     const float angle = startAngle + sliderPos * (endAngle - startAngle);
-    
+
     const bool isGrind = (slider.getName() == "GRIND");
 
     if (isGrind)
     {
-        // White filled body — clearly visible inside dark gear
         g.setColour (juce::Colours::white);
         g.fillEllipse (cx - r, cy - r, r * 2.0f, r * 2.0f);
 
-        // Thick orange arc
         juce::Path track, fill;
         track.addCentredArc (cx, cy, r + 3.0f, r + 3.0f, 0.0f, startAngle+hpi, endAngle+hpi, true);
         fill .addCentredArc (cx, cy, r + 3.0f, r + 3.0f, 0.0f, startAngle+hpi, angle+hpi,    true);
@@ -212,7 +217,6 @@ void CoggLookAndFeel::drawRotarySlider (juce::Graphics& g,
         g.setColour (CoggColours::accent);
         g.strokePath (fill,  juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
 
-        // Dark pointer line
         const float px = cx + std::cos (angle) * r * 0.6f;
         const float py = cy + std::sin (angle) * r * 0.6f;
         g.setColour (CoggColours::bg);
@@ -305,12 +309,33 @@ CoggAudioEditor::CoggAudioEditor (
     setupFader (downFader, downLabel, "DOWN");
     setupFader (mixFader,  mixLabel,  "MIX");
 
+    // ── Preset bar setup ────────────────────────────────────────────────────
+    const auto& presets = CoggAudioProcessor::getPresets();
+    for (int i = 0; i < (int) presets.size(); ++i)
+        presetBox.addItem (presets[(size_t) i].name, i + 1); // JUCE ComboBox IDs are 1-based
+
+    presetBox.setSelectedId (1, juce::dontSendNotification);
+    presetBox.onChange = [this] { presetChanged(); };
+    addAndMakeVisible (presetBox);
+
+    presetLabel.setText ("PRESET", juce::dontSendNotification);
+    presetLabel.setFont (juce::Font (8.5f).boldened());
+    presetLabel.setColour (juce::Label::textColourId, CoggColours::textDim);
+    presetLabel.setJustificationType (juce::Justification::centredLeft);
+    addAndMakeVisible (presetLabel);
+
+    prevPresetBtn.onClick = [this] { stepPreset (-1); };
+    nextPresetBtn.onClick = [this] { stepPreset (+1); };
+    addAndMakeVisible (prevPresetBtn);
+    addAndMakeVisible (nextPresetBtn);
+
     addAndMakeVisible (gear);
     addAndMakeVisible (scope);
     addAndMakeVisible (grindSlider);  // add after gear so it renders on top
     addAndMakeVisible (grindLabel);
 
-    setSize (560, 240);
+    // Window grown taller to fit the new preset bar without cramping anything else
+    setSize (560, 268);
     startTimerHz (30);
 }
 
@@ -357,6 +382,31 @@ void CoggAudioEditor::setupFader (juce::Slider& s, juce::Label& l,
     addAndMakeVisible (l);
 }
 
+//==============================================================================
+// Preset handling
+//==============================================================================
+void CoggAudioEditor::presetChanged()
+{
+    const int selectedId = presetBox.getSelectedId(); // 1-based
+    if (selectedId <= 0) return;
+    audioProcessor.loadPreset (selectedId - 1); // convert to 0-based index
+}
+
+void CoggAudioEditor::stepPreset (int direction)
+{
+    const auto& presets = CoggAudioProcessor::getPresets();
+    const int numPresets = (int) presets.size();
+    if (numPresets == 0) return;
+
+    int currentIndex = presetBox.getSelectedId() - 1; // 0-based
+    if (currentIndex < 0) currentIndex = 0;
+
+    int newIndex = (currentIndex + direction + numPresets) % numPresets;
+
+    // setSelectedId triggers onChange automatically, which calls presetChanged()
+    presetBox.setSelectedId (newIndex + 1, juce::sendNotificationSync);
+}
+
 void CoggAudioEditor::timerCallback()
 {
     const float grind   = audioProcessor.apvts.getRawParameterValue ("grind")    ->load();
@@ -375,31 +425,40 @@ void CoggAudioEditor::paint (juce::Graphics& g)
 {
     const int W = getWidth();
     const int H = getHeight();
+    const int presetBarH = 28;
 
     g.fillAll (CoggColours::bg);
 
+    // Preset bar background strip across the top
     g.setColour (CoggColours::panel);
-    g.fillRect (0, 0, 120, H);
+    g.fillRect (0, 0, W, presetBarH);
     g.setColour (CoggColours::divider);
-    g.drawVerticalLine (120, 0.0f, (float) H);
+    g.drawHorizontalLine (presetBarH, 0.0f, (float) W);
 
+    // Left panel
     g.setColour (CoggColours::panel);
-    g.fillRect (W - 190, 0, 190, H);
+    g.fillRect (0, presetBarH, 120, H - presetBarH);
     g.setColour (CoggColours::divider);
-    g.drawVerticalLine (W - 190, 0.0f, (float) H);
+    g.drawVerticalLine (120, (float) presetBarH, (float) H);
+
+    // Right panel
+    g.setColour (CoggColours::panel);
+    g.fillRect (W - 190, presetBarH, 190, H - presetBarH);
+    g.setColour (CoggColours::divider);
+    g.drawVerticalLine (W - 190, (float) presetBarH, (float) H);
 
     g.setColour (juce::Colours::white);
     g.setFont (juce::Font (20.0f).boldened());
-    g.drawText ("COGG", W - 186, 6, 182, 24, juce::Justification::centredRight);
+    g.drawText ("COGG", W - 186, presetBarH + 6, 182, 24, juce::Justification::centredRight);
 
     g.setColour (CoggColours::textDim);
     g.setFont (juce::Font (8.0f));
-    g.drawText ("BY PLASMATIC", W - 186, 30, 182, 12, juce::Justification::centredRight);
+    g.drawText ("BY PLASMATIC", W - 186, presetBarH + 30, 182, 12, juce::Justification::centredRight);
 
-    // Rivets
+    // Rivets — now offset below the preset bar
     const int rivetPositions[][2] = {
-        {6,6},{W-10,6},{6,H-10},{W-10,H-10},
-        {126,6},{126,H-10},{W-194,6},{W-194,H-10}
+        {6, presetBarH + 6}, {W-10, presetBarH + 6}, {6, H-10}, {W-10, H-10},
+        {126, presetBarH + 6}, {126, H-10}, {W-194, presetBarH + 6}, {W-194, H-10}
     };
     for (auto& rp : rivetPositions)
     {
@@ -411,7 +470,7 @@ void CoggAudioEditor::paint (juce::Graphics& g)
 
     g.setColour (CoggColours::textDim);
     g.setFont (juce::Font (9.0f).boldened());
-    g.drawText ("GRIND", 120, H / 2 + 28, 250, 14, juce::Justification::centred);
+    g.drawText ("GRIND", 120, presetBarH + H / 2 - presetBarH/2 + 28, 250, 14, juce::Justification::centred);
 }
 
 void CoggAudioEditor::resized()
@@ -419,10 +478,35 @@ void CoggAudioEditor::resized()
     const int W = getWidth();
     const int H = getHeight();
     const int labelH = 14;
+    const int presetBarH = 28;
 
-    // Left panel knobs — 3 stacked
-    const int knobH = (H - 20) / 3;
-    int ky = 10;
+    // ── Preset bar layout: label | prev | combo box | next ───────────────────
+    {
+        const int margin   = 8;
+        const int btnW     = 22;
+        const int labelW   = 50;
+        const int gap      = 4;
+
+        int px = margin;
+        presetLabel.setBounds (px, 0, labelW, presetBarH);
+        px += labelW + gap;
+
+        prevPresetBtn.setBounds (px, 4, btnW, presetBarH - 8);
+        px += btnW + gap;
+
+        const int comboW = W - px - btnW - gap - margin;
+        presetBox.setBounds (px, 4, comboW, presetBarH - 8);
+        px += comboW + gap;
+
+        nextPresetBtn.setBounds (px, 4, btnW, presetBarH - 8);
+    }
+
+    // ── Left panel knobs — 3 stacked (now offset below preset bar) ───────────
+    const int contentTop = presetBarH;
+    const int contentH   = H - presetBarH;
+
+    const int knobH = (contentH - 20) / 3;
+    int ky = contentTop + 10;
     for (auto pair : { std::make_pair (&gritSlider,   &gritLabel),
                        std::make_pair (&metalSlider,  &metalLabel),
                        std::make_pair (&impactSlider, &impactLabel) })
@@ -432,25 +516,24 @@ void CoggAudioEditor::resized()
         ky += knobH;
     }
 
-    // Centre gear + grind knob
-    const int gearSize = H - 20;
+    // ── Centre gear + grind knob ──────────────────────────────────────────────
+    const int gearSize = contentH - 20;
     const int gearX    = 120 + ((W - 310 - gearSize) / 2);
-    gear.setBounds (gearX, 10, gearSize, gearSize);
+    gear.setBounds (gearX, contentTop + 10, gearSize, gearSize);
 
-    // Grind knob — larger, centred inside gear hole
     const int knobSize = (int) (gearSize * 0.52f);
     const int knobX    = gearX + (gearSize - knobSize) / 2;
-    const int knobY    = 10   + (gearSize - knobSize) / 2;
+    const int knobY    = contentTop + 10 + (gearSize - knobSize) / 2;
     grindSlider.setBounds (knobX, knobY, knobSize, knobSize);
-    grindLabel .setBounds (gearX, 10 + gearSize - 20, gearSize, 16);
+    grindLabel .setBounds (gearX, contentTop + 10 + gearSize - 20, gearSize, 16);
 
-    // Right panel
+    // ── Right panel ────────────────────────────────────────────────────────────
     const int rpX    = W - 188;
     const int rpW    = 184;
-    const int scopeH = H / 2 - 10;
-    scope.setBounds (rpX + 2, 46, rpW - 4, scopeH);
+    const int scopeH = contentH / 2 - 10;
+    scope.setBounds (rpX + 2, contentTop + 46, rpW - 4, scopeH);
 
-    const int faderAreaY = 46 + scopeH + 8;
+    const int faderAreaY = contentTop + 46 + scopeH + 8;
     const int faderH     = H - faderAreaY - labelH - 8;
     const int faderW     = rpW / 3;
     int fx = rpX;

@@ -4,6 +4,7 @@
 #include <array>
 #include <atomic>
 #include <functional>
+#include <vector>
 #include "PitchShifter.h"
 #include "TransientMetalShaper.h"
 
@@ -52,6 +53,25 @@ public:
     std::atomic<int> scopeWritePos;
 
     void fillScopeBuffer (ScopeComponent& scope);
+
+    // ── Presets ──────────────────────────────────────────────────────────────
+    // Each preset maps directly to the 7 visible knob/fader parameters.
+    // Values are stored 0-1 (already normalised) except pitchUp/pitchDown
+    // which are stored in semitones (0-24) to match their parameter range.
+    struct Preset
+    {
+        juce::String name;
+        float grind;
+        float harmonics;   // "Grit" knob
+        float convMix;     // "Metal" knob
+        float impact;
+        float pitchUp;      // semitones, 0-24
+        float pitchDown;    // semitones, 0-24
+        float mix;
+    };
+
+    static const std::vector<Preset>& getPresets();
+    void loadPreset (int index);
 
 private:
     PitchShifter         pitchShifter;

@@ -8,7 +8,6 @@ CoggAudioProcessor::createParameterLayout()
 {
     std::vector<std::unique_ptr<juce::RangedAudioParameter>> params;
 
-    // Helper for normal visible parameters
     auto makeParam = [] (const juce::String& id, const juce::String& name,
                          juce::NormalisableRange<float> range, float def)
     {
@@ -16,7 +15,6 @@ CoggAudioProcessor::createParameterLayout()
             juce::ParameterID (id, 1), name, range, def);
     };
 
-    // Helper for hidden/internal parameters — not automatable, randomize ignores them
     auto makeHidden = [] (const juce::String& id, const juce::String& name,
                           juce::NormalisableRange<float> range, float def)
     {
@@ -26,7 +24,6 @@ CoggAudioProcessor::createParameterLayout()
             juce::ParameterID (id, 1), name, range, def, attr);
     };
 
-    // ── Visible knobs (these appear in FL randomize) ───────────────────────────
     params.push_back (makeParam  ("grind",      "Grind",      juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.3f));
     params.push_back (makeParam  ("impact",     "Impact",     juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.4f));
     params.push_back (makeParam  ("drive",      "Drive",      juce::NormalisableRange<float> (1.0f,   40.0f,  0.1f),  8.0f));
@@ -36,7 +33,6 @@ CoggAudioProcessor::createParameterLayout()
     params.push_back (makeParam  ("pitchDown",  "Pitch Down", juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),  12.0f));
     params.push_back (makeParam  ("mix",        "Dry/Wet",    juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 1.0f));
 
-    // ── Hidden internal parameters (randomize ignores these) ──────────────────
     params.push_back (makeHidden ("brightness", "Brightness", juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.6f));
     params.push_back (makeHidden ("upMix",      "Up Mix",     juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.5f));
     params.push_back (makeHidden ("downMix",    "Down Mix",   juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.5f));
@@ -44,6 +40,45 @@ CoggAudioProcessor::createParameterLayout()
     params.push_back (makeHidden ("outputGain", "Output",     juce::NormalisableRange<float> (-24.0f, 12.0f,  0.1f), -3.0f));
 
     return { params.begin(), params.end() };
+}
+
+//==============================================================================
+const std::vector<CoggAudioProcessor::Preset>& CoggAudioProcessor::getPresets()
+{
+    static const std::vector<Preset> presets = {
+        { "ROUGH",      0.25f, 0.30f, 0.40f, 0.20f, 12.0f, 12.0f, 1.00f },
+        { "PUNCH",      0.90f, 0.60f, 0.20f, 1.00f,  0.0f, 21.6f, 1.00f },
+        { "CHROMIUM",   0.10f, 0.25f, 1.00f, 0.30f, 24.0f,  0.0f, 1.00f },
+        { "SCREAMO",    0.45f, 1.00f, 0.00f, 0.00f, 12.0f, 12.0f, 0.50f },
+        { "CAVE",       0.50f, 0.75f, 0.80f, 0.12f,  0.0f,  0.0f, 1.00f },
+        { "RUST",       0.05f, 0.15f, 0.40f, 0.00f,  0.0f,  0.0f, 0.60f },
+        { "SHRAPNEL",   1.00f, 0.90f, 0.30f, 0.80f, 24.0f, 24.0f, 1.00f },
+        { "MELTDOWN",   1.00f, 1.00f, 0.00f, 1.00f, 18.0f,  6.0f, 1.00f },
+    };
+    return presets;
+}
+
+void CoggAudioProcessor::loadPreset (int index)
+{
+    const auto& presets = getPresets();
+    if (index < 0 || index >= (int) presets.size())
+        return;
+
+    const auto& p = presets[(size_t) index];
+
+    auto setParam = [this] (const juce::String& id, float value)
+    {
+        if (auto* param = apvts.getParameter (id))
+            param->setValueNotifyingHost (param->convertTo0to1 (value));
+    };
+
+    setParam ("grind",     p.grind);
+    setParam ("harmonics", p.harmonics);
+    setParam ("convMix",   p.convMix);
+    setParam ("impact",    p.impact);
+    setParam ("pitchUp",   p.pitchUp);
+    setParam ("pitchDown", p.pitchDown);
+    setParam ("mix",       p.mix);
 }
 
 //==============================================================================
@@ -56,7 +91,6 @@ CoggAudioProcessor::CoggAudioProcessor()
 {
     scopeRing.fill (0.0f);
 
-    // Set waveshaper functions for both channels
     auto harmonicFn = [] (float x) -> float
     {
         const float x2 = x * x;
@@ -156,7 +190,6 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     const int numCh      = buffer.getNumChannels();
     const int numSamples = buffer.getNumSamples();
 
-    // Read params
     PitchShifter::Parameters pp;
     pp.upSemitones   = apvts.getRawParameterValue ("pitchUp")  ->load();
     pp.downSemitones = apvts.getRawParameterValue ("pitchDown")->load();
@@ -173,37 +206,29 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     const float outGainDb = apvts.getRawParameterValue ("outputGain")->load();
     const float mix       = apvts.getRawParameterValue ("mix")      ->load();
 
-    // Hard bypass — if mix is essentially zero, skip all processing entirely
     if (mix < 0.005f)
         return;
 
-    // Transient shaper params — impact scales to full metal snare character
     TransientMetalShaper::Parameters tp;
     tp.impact     = impact;
     tp.brightness = apvts.getRawParameterValue ("brightness")->load();
-    tp.decay      = 0.3f + impact * 0.5f;   // more impact = longer snare tail
-    tp.threshold  = 0.15f;                  // more sensitive detection
+    tp.decay      = 0.3f + impact * 0.5f;
+    tp.threshold  = 0.15f;
     transientShaper.setParameters (tp);
 
-    // Save dry
     dryBuffer.setSize (numCh, numSamples, false, false, true);
     for (int ch = 0; ch < numCh; ++ch)
         dryBuffer.copyFrom (ch, 0, buffer, ch, 0, numSamples);
 
-    // Stage 0: Metallic transient shaper on dry signal
     if (impact > 0.001f)
         transientShaper.process (buffer);
 
-    // Pass transient level to pitch shifter for attack pitch drop
-    // impact controls how many extra semitones are added at the attack (up to +12st)
     pp.pitchMod = impact * 12.0f;
     pitchShifter.setParameters (pp);
     pitchShifter.setTransientLevel (transientShaper.getTransientLevel());
 
-    // Stage 1: Clean pitch shift
     pitchShifter.process (buffer);
 
-    // Stage 2: Harmonic saturation — per channel
     if (harmonics > 0.001f)
     {
         juce::AudioBuffer<float> hBuf (numCh, numSamples);
@@ -224,7 +249,6 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             buffer.addFrom (ch, 0, hBuf, ch, 0, numSamples, harmonics * 0.7f);
     }
 
-    // Stage 3: Drive + hard clip — per channel
     buffer.applyGain (drive);
     for (int ch = 0; ch < numCh && ch < 2; ++ch)
     {
@@ -233,7 +257,6 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             data[i] = distortionShaper[ch].processSample (data[i]);
     }
 
-    // Stage 4: Anti-alias LP — per channel
     for (int ch = 0; ch < numCh && ch < 2; ++ch)
     {
         auto* data = buffer.getWritePointer (ch);
@@ -241,7 +264,6 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             data[i] = antiAliasFilter[ch].processSample (0, data[i]);
     }
 
-    // Stage 5: Metal convolution
     if (convMix > 0.001f)
     {
         juce::AudioBuffer<float> preBuf (numCh, numSamples);
@@ -258,21 +280,18 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         }
     }
 
-    // Stage 6: Output gain
     outputGain.setGainDecibels (outGainDb);
     {
         auto block = juce::dsp::AudioBlock<float> (buffer);
         outputGain.process (juce::dsp::ProcessContextReplacing<float> (block));
     }
 
-    // Stage 7: Global dry/wet
     for (int ch = 0; ch < numCh; ++ch)
     {
         buffer.applyGain (ch, 0, numSamples, mix);
         buffer.addFrom (ch, 0, dryBuffer, ch, 0, numSamples, 1.0f - mix);
     }
 
-    // Stage 8: Noise gate + full buffer clear when silent
     {
         const float* inputSig   = dryBuffer.getReadPointer (0);
         const float attackCoef  = 1.0f - std::exp (-1.0f / (kGateAttack  * (float) currentSampleRate));
@@ -293,8 +312,6 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
                 buffer.getWritePointer (ch)[i] *= gateGain;
         }
 
-        // If input has been silent long enough, hard-reset all delay buffers
-        // This prevents stale audio repeating after playback stops
         if (gateEnv < kGateThresh * 0.01f)
         {
             pitchShifter.reset();
@@ -303,7 +320,6 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         }
     }
 
-    // Stage 9: Scope ring buffer
     {
         const float* src = buffer.getReadPointer (0);
         int wp = scopeWritePos.load (std::memory_order_relaxed);
@@ -340,7 +356,6 @@ void CoggAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
     copyXmlToBinary (*xml, destData);
 }
 
-
 void CoggAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     std::unique_ptr<juce::XmlElement> xmlState (getXmlFromBinary (data, sizeInBytes));
@@ -357,8 +372,6 @@ juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()
 void CoggAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer,
                                                 juce::MidiBuffer&)
 {
-    // Clear all internal buffers when bypassed so nothing bleeds through
-    // when playback restarts
     pitchShifter.reset();
     transientShaper.reset();
     gateEnv = 0.0f;

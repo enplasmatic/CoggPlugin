@@ -93,6 +93,14 @@ private:
     juce::Label  upLabel, downLabel, mixLabel;
     SliderAtt    upAtt,   downAtt,   mixAtt;
 
+    // ── Preset selector ─────────────────────────────────────────────────────
+    juce::ComboBox  presetBox;
+    juce::Label     presetLabel;
+    juce::TextButton prevPresetBtn { "<" };
+    juce::TextButton nextPresetBtn { ">" };
+    void presetChanged();
+    void stepPreset (int direction);
+
     GearComponent  gear;
     ScopeComponent scope;
 

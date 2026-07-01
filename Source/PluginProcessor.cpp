@@ -64,6 +64,8 @@ void CoggAudioProcessor::loadPreset (int index)
     if (index < 0 || index >= (int) presets.size())
         return;
 
+    currentPresetIndex = index;
+
     const auto& p = presets[(size_t) index];
 
     auto setParam = [this] (const juce::String& id, float value)
@@ -352,6 +354,8 @@ void CoggAudioProcessor::fillScopeBuffer (ScopeComponent& scope)
 void CoggAudioProcessor::getStateInformation (juce::MemoryBlock& destData)
 {
     auto state = apvts.copyState();
+    // Save the current preset index so the ComboBox can restore its selection
+    state.setProperty ("presetIndex", currentPresetIndex, nullptr);
     std::unique_ptr<juce::XmlElement> xml (state.createXml());
     copyXmlToBinary (*xml, destData);
 }
@@ -360,7 +364,11 @@ void CoggAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
 {
     std::unique_ptr<juce::XmlElement> xmlState (getXmlFromBinary (data, sizeInBytes));
     if (xmlState != nullptr && xmlState->hasTagName (apvts.state.getType()))
-        apvts.replaceState (juce::ValueTree::fromXml (*xmlState));
+    {
+        auto tree = juce::ValueTree::fromXml (*xmlState);
+        currentPresetIndex = tree.getProperty ("presetIndex", 0);
+        apvts.replaceState (tree);
+    }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

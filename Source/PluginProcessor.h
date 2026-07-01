@@ -72,6 +72,7 @@ public:
 
     static const std::vector<Preset>& getPresets();
     void loadPreset (int index);
+    int  getCurrentPresetIndex() const { return currentPresetIndex; }
 
 private:
     PitchShifter         pitchShifter;
@@ -96,6 +97,8 @@ private:
     static constexpr float kGateThresh  = 0.0001f;
 
     void loadMetalIR();
+
+    int currentPresetIndex = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CoggAudioProcessor)
 };

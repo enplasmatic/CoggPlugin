@@ -409,16 +409,20 @@ void CoggAudioEditor::stepPreset (int direction)
 
 void CoggAudioEditor::timerCallback()
 {
-    const float grind   = audioProcessor.apvts.getRawParameterValue ("grind")    ->load();
-    const float grit    = audioProcessor.apvts.getRawParameterValue ("harmonics")->load();
-    const float grindNorm = grind;
+    const float grind = audioProcessor.apvts.getRawParameterValue ("grind")    ->load();
+    const float grit  = audioProcessor.apvts.getRawParameterValue ("harmonics")->load();
 
-    gear.setGrindValue (grindNorm);
-    scope.setGrindValue (grindNorm);
+    gear.setGrindValue (grind);
+    scope.setGrindValue (grind);
     scope.setGritValue (grit);
     scope.setScatterValue (0.0f);
 
     audioProcessor.fillScopeBuffer (scope);
+
+    // Sync ComboBox to processor's stored preset index (handles project reload)
+    const int processorIndex = audioProcessor.getCurrentPresetIndex();
+    if (presetBox.getSelectedId() != processorIndex + 1)
+        presetBox.setSelectedId (processorIndex + 1, juce::dontSendNotification);
 }
 
 void CoggAudioEditor::paint (juce::Graphics& g)

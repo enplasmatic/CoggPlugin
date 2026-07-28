@@ -55,9 +55,6 @@ public:
     void fillScopeBuffer (ScopeComponent& scope);
 
     // ── Presets ──────────────────────────────────────────────────────────────
-    // Each preset maps directly to the 7 visible knob/fader parameters.
-    // Values are stored 0-1 (already normalised) except pitchUp/pitchDown
-    // which are stored in semitones (0-24) to match their parameter range.
     struct Preset
     {
         juce::String name;
@@ -78,22 +75,19 @@ private:
     PitchShifter         pitchShifter;
     TransientMetalShaper transientShaper;
 
-    // Per-channel waveshapers (avoids ProcessorDuplicator)
     std::array<juce::dsp::WaveShaper<float>, 2> harmonicShaper;
     std::array<juce::dsp::WaveShaper<float>, 2> distortionShaper;
-
-    // Per-channel LP filters
     std::array<juce::dsp::StateVariableTPTFilter<float>, 2> antiAliasFilter;
 
     juce::dsp::Gain<float>      outputGain;
+    juce::dsp::Gain<float>      makeupGain;   // ← new: visible makeup gain
     juce::dsp::Convolution      convolution;
     juce::AudioBuffer<float>    dryBuffer;
     double currentSampleRate = 44100.0;
 
-    // Noise gate — kills wet tail when input is silent
     float gateEnv = 0.0f;
-    static constexpr float kGateAttack  = 0.001f;  // fast open
-    static constexpr float kGateRelease = 0.05f;   // 50ms close — faster cut
+    static constexpr float kGateAttack  = 0.001f;
+    static constexpr float kGateRelease = 0.05f;
     static constexpr float kGateThresh  = 0.0001f;
 
     void loadMetalIR();

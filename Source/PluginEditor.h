@@ -41,9 +41,9 @@ public:
 private:
     static constexpr int kScopeSize = 512;
     std::array<float, kScopeSize> scopeBuf;
-    int writePos      = 0;
-    float grindValue  = 0.0f;
-    float gritValue   = 0.0f;
+    int writePos       = 0;
+    float grindValue   = 0.0f;
+    float gritValue    = 0.0f;
     float scatterValue = 0.0f;
     std::mt19937 rng;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ScopeComponent)
@@ -64,7 +64,7 @@ public:
 
 //==============================================================================
 class CoggAudioEditor : public juce::AudioProcessorEditor,
-                                         public juce::Timer
+                        public juce::Timer
 {
 public:
     void mouseDown (const juce::MouseEvent& e) override;
@@ -81,21 +81,29 @@ private:
 
     using SliderAtt = juce::AudioProcessorValueTreeState::SliderAttachment;
 
+    // ── Makeup gain (leftmost knob in left panel) ─────────────────────────
+    juce::Slider makeupGainSlider;
+    juce::Label  makeupGainLabel;
+    SliderAtt    makeupGainAtt;
+
+    // ── Left panel knobs ──────────────────────────────────────────────────
     juce::Slider gritSlider, metalSlider, impactSlider;
     juce::Label  gritLabel,  metalLabel,  impactLabel;
     SliderAtt    gritAtt,    metalAtt,    impactAtt;
 
+    // ── Grind (centre) ────────────────────────────────────────────────────
     juce::Slider grindSlider;
     juce::Label  grindLabel;
     SliderAtt    grindAtt;
 
+    // ── Right panel faders ────────────────────────────────────────────────
     juce::Slider upFader, downFader, mixFader;
     juce::Label  upLabel, downLabel, mixLabel;
     SliderAtt    upAtt,   downAtt,   mixAtt;
 
-    // ── Preset selector ─────────────────────────────────────────────────────
-    juce::ComboBox  presetBox;
-    juce::Label     presetLabel;
+    // ── Preset selector ───────────────────────────────────────────────────
+    juce::ComboBox   presetBox;
+    juce::Label      presetLabel;
     juce::TextButton prevPresetBtn { "<" };
     juce::TextButton nextPresetBtn { ">" };
     void presetChanged();

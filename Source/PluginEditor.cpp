@@ -18,13 +18,9 @@ namespace CoggColours
     const juce::Colour divider    (0xff2a2a2a);
 }
 
-// Left panel is now wider to hold gain knob + 3 knobs side by side
 static constexpr int kLeftPanelW  = 200;
-// Right panel — wider to give scope breathing room with rivet margins
 static constexpr int kRightPanelW = 220;
 
-//==============================================================================
-// GearComponent
 //==============================================================================
 GearComponent::GearComponent() { startTimerHz (60); }
 GearComponent::~GearComponent() { stopTimer(); }
@@ -43,7 +39,6 @@ void GearComponent::drawGear (juce::Graphics& g, float cx, float cy,
 {
     juce::Path path;
     const float arc = juce::MathConstants<float>::twoPi / (float) teeth * 0.3f;
-
     for (int i = 0; i < teeth; ++i)
     {
         const float base = angle + (float) i / (float) teeth * juce::MathConstants<float>::twoPi;
@@ -51,10 +46,8 @@ void GearComponent::drawGear (juce::Graphics& g, float cx, float cy,
         const float a1 = base - arc * 0.5f;
         const float a2 = base + arc * 0.5f;
         const float a3 = base + arc * 1.5f;
-
         auto pt = [&] (float r, float a) -> juce::Point<float>
         { return { cx + r * std::cos (a), cy + r * std::sin (a) }; };
-
         if (i == 0) path.startNewSubPath (pt (innerR, a0));
         else        path.lineTo          (pt (innerR, a0));
         path.lineTo (pt (outerR, a1));
@@ -62,7 +55,6 @@ void GearComponent::drawGear (juce::Graphics& g, float cx, float cy,
         path.lineTo (pt (innerR, a3));
     }
     path.closeSubPath();
-
     g.setColour (CoggColours::gearDark);
     g.fillPath (path);
     g.setColour (CoggColours::gearStroke);
@@ -75,16 +67,12 @@ void GearComponent::paint (juce::Graphics& g)
     const float cy     = getHeight() * 0.5f;
     const float outerR = juce::jmin (cx, cy) - 2.0f;
     const float innerR = outerR * 0.72f;
-
     drawGear (g, cx, cy, outerR, innerR, 12, gearAngle);
-
     g.setColour (juce::Colour (0xffcc4400));
     g.drawEllipse (cx - innerR * 0.78f, cy - innerR * 0.78f,
                    innerR * 1.56f, innerR * 1.56f, 2.0f);
 }
 
-//==============================================================================
-// ScopeComponent
 //==============================================================================
 ScopeComponent::ScopeComponent() : rng (1337)
 {
@@ -107,44 +95,35 @@ void ScopeComponent::paint (juce::Graphics& g)
 {
     const int W = getWidth();
     const int H = getHeight();
-
     g.setColour (CoggColours::scopeBg);
     g.fillRoundedRectangle (getLocalBounds().toFloat(), 3.0f);
-
     g.setColour (CoggColours::scopeGrid);
     for (int i = 1; i < 8; ++i) g.drawVerticalLine   (i * W / 8, 0.0f, (float) H);
     for (int i = 1; i < 4; ++i) g.drawHorizontalLine (i * H / 4, 0.0f, (float) W);
     g.setColour (CoggColours::scopeGrid.brighter (0.4f));
     g.drawVerticalLine   (W / 2, 0.0f, (float) H);
     g.drawHorizontalLine (H / 2, 0.0f, (float) W);
-
     std::uniform_real_distribution<float> noise (-1.0f, 1.0f);
     juce::Path wave;
     bool first = true;
-
     for (int x = 0; x < W; ++x)
     {
         const int idx = (writePos + x * kScopeSize / W) % kScopeSize;
         float s = scopeBuf[idx];
         s += std::sin ((float) x * 0.15f + (float) writePos * 0.02f) * 0.15f;
         s += noise (rng) * scatterValue * 0.08f;
-
         const float py = (float) H * 0.5f - s * (float) H * 0.4f;
         if (first) { wave.startNewSubPath ((float) x, py); first = false; }
         else         wave.lineTo           ((float) x, py);
     }
-
     g.setColour (CoggColours::scopeLine.withAlpha (0.18f));
     g.strokePath (wave, juce::PathStrokeType (4.0f));
     g.setColour (CoggColours::scopeLine);
     g.strokePath (wave, juce::PathStrokeType (1.5f));
-
     g.setColour (CoggColours::scopeGrid.brighter (0.3f));
     g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), 3.0f, 0.5f);
 }
 
-//==============================================================================
-// CoggLookAndFeel
 //==============================================================================
 CoggLookAndFeel::CoggLookAndFeel()
 {
@@ -181,14 +160,12 @@ void CoggLookAndFeel::drawRotarySlider (juce::Graphics& g,
     const float cy    = y + h * 0.5f;
     const float r     = juce::jmin (w, h) * 0.5f - 5.0f;
     const float angle = startAngle + sliderPos * (endAngle - startAngle);
-
     const bool isGrind = (slider.getName() == "GRIND");
 
     if (isGrind)
     {
         g.setColour (juce::Colours::white);
         g.fillEllipse (cx - r, cy - r, r * 2.0f, r * 2.0f);
-
         juce::Path track, fill;
         track.addCentredArc (cx, cy, r + 3.0f, r + 3.0f, 0.0f, startAngle+hpi, endAngle+hpi, true);
         fill .addCentredArc (cx, cy, r + 3.0f, r + 3.0f, 0.0f, startAngle+hpi, angle+hpi,    true);
@@ -196,7 +173,6 @@ void CoggLookAndFeel::drawRotarySlider (juce::Graphics& g,
         g.strokePath (track, juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         g.setColour (CoggColours::accent);
         g.strokePath (fill,  juce::PathStrokeType (4.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-
         const float px = cx + std::cos (angle) * r * 0.6f;
         const float py = cy + std::sin (angle) * r * 0.6f;
         g.setColour (CoggColours::bg);
@@ -207,21 +183,25 @@ void CoggLookAndFeel::drawRotarySlider (juce::Graphics& g,
     juce::Path track, fill;
     track.addCentredArc (cx, cy, r, r, 0.0f, startAngle+hpi, endAngle+hpi, true);
     fill .addCentredArc (cx, cy, r, r, 0.0f, startAngle+hpi, angle+hpi,    true);
-
     g.setColour (CoggColours::knobTrack);
     g.strokePath (track, juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
     g.setColour (CoggColours::accent);
     g.strokePath (fill,  juce::PathStrokeType (3.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-
     g.setColour (CoggColours::knobBody);
     g.fillEllipse (cx - r * 0.68f, cy - r * 0.68f, r * 1.36f, r * 1.36f);
     g.setColour (CoggColours::knobTrack);
     g.drawEllipse (cx - r * 0.68f, cy - r * 0.68f, r * 1.36f, r * 1.36f, 1.0f);
-
     const float px = cx + std::cos (angle) * r * 0.52f;
     const float py = cy + std::sin (angle) * r * 0.52f;
     g.setColour (CoggColours::textBright);
     g.drawLine (cx, cy, px, py, 2.0f);
+}
+
+juce::Font CoggLookAndFeel::getLabelFont (juce::Label& label)
+{
+    if (label.isBeingEdited())
+        return juce::Font (9.0f);
+    return juce::Font (11.0f);
 }
 
 void CoggLookAndFeel::drawLinearSlider (juce::Graphics& g,
@@ -233,14 +213,11 @@ void CoggLookAndFeel::drawLinearSlider (juce::Graphics& g,
     const float trackW = 5.0f;
     const float thumbW = 18.0f;
     const float thumbH = 9.0f;
-
     g.setColour (CoggColours::knobTrack);
     g.fillRoundedRectangle (cx - trackW * 0.5f, (float) y, trackW, (float) h, 2.0f);
-
     g.setColour (CoggColours::accent.withAlpha (0.5f));
     g.fillRoundedRectangle (cx - trackW * 0.5f, sliderPos, trackW,
                             (float) (y + h) - sliderPos, 2.0f);
-
     g.setColour (CoggColours::knobBody);
     g.fillRoundedRectangle (cx - thumbW * 0.5f, sliderPos - thumbH * 0.5f,
                             thumbW, thumbH, 2.0f);
@@ -254,11 +231,10 @@ void CoggLookAndFeel::drawLinearSlider (juce::Graphics& g,
 }
 
 //==============================================================================
-// Editor
-//==============================================================================
 CoggAudioEditor::CoggAudioEditor (CoggAudioProcessor& p)
     : AudioProcessorEditor (p),
       audioProcessor (p),
+      convPitchAtt  (p.apvts, "convPitch",  convPitchSlider),
       makeupGainAtt (p.apvts, "makeupGain", makeupGainSlider),
       gritAtt       (p.apvts, "harmonics",  gritSlider),
       metalAtt      (p.apvts, "convMix",    metalSlider),
@@ -270,16 +246,33 @@ CoggAudioEditor::CoggAudioEditor (CoggAudioProcessor& p)
 {
     setLookAndFeel (&laf);
 
-    // ── Makeup gain knob ─────────────────────────────────────────────────
-    setupKnob (makeupGainSlider, makeupGainLabel, "GAIN");
-    makeupGainSlider.setTextValueSuffix (" dB");
+    // ── Conv pitch knob (top of left half) ───────────────────────────────
+    setupKnob (convPitchSlider, convPitchLabel, "TONE");
+    convPitchSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 58, 14);
+    convPitchSlider.setTextValueSuffix (" st");
+    convPitchSlider.setNumDecimalPlacesToDisplay (1);
+    convPitchSlider.setColour (juce::Slider::textBoxTextColourId, juce::Colours::white);
+    // Snap to integer semitones when within ±0.05
+    convPitchSlider.onValueChange = [this]
+    {
+        const float v = (float) convPitchSlider.getValue();
+        const float nearest = std::round (v);
+        if (std::abs (v - nearest) < 0.05f && v != nearest)
+            convPitchSlider.setValue (nearest, juce::sendNotificationSync);
+    };
 
-    // ── Left panel knobs ─────────────────────────────────────────────────
+    // ── Makeup gain knob (bottom of left half) ───────────────────────────
+    setupKnob (makeupGainSlider, makeupGainLabel, "GAIN");
+    makeupGainSlider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 58, 14);
+    makeupGainSlider.setTextValueSuffix (" dB");
+    makeupGainSlider.setColour (juce::Slider::textBoxTextColourId, juce::Colours::white);
+
+    // ── Left panel right-half knobs ───────────────────────────────────────
     setupKnob (gritSlider,   gritLabel,   "GRIT");
     setupKnob (metalSlider,  metalLabel,  "METAL");
     setupKnob (impactSlider, impactLabel, "IMPACT");
 
-    // ── Grind knob ───────────────────────────────────────────────────────
+    // ── Grind ─────────────────────────────────────────────────────────────
     grindSlider.setSliderStyle (juce::Slider::RotaryVerticalDrag);
     grindSlider.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     grindSlider.setRotaryParameters (juce::MathConstants<float>::pi * 1.25f,
@@ -290,12 +283,12 @@ CoggAudioEditor::CoggAudioEditor (CoggAudioProcessor& p)
     grindLabel.setColour (juce::Label::textColourId, CoggColours::accent);
     grindLabel.setJustificationType (juce::Justification::centred);
 
-    // ── Right panel faders ───────────────────────────────────────────────
+    // ── Right panel faders ────────────────────────────────────────────────
     setupFader (upFader,   upLabel,   "UP");
     setupFader (downFader, downLabel, "DOWN");
     setupFader (mixFader,  mixLabel,  "MIX");
 
-    // ── Preset bar ───────────────────────────────────────────────────────
+    // ── Preset bar ────────────────────────────────────────────────────────
     const auto& presets = CoggAudioProcessor::getPresets();
     for (int i = 0; i < (int) presets.size(); ++i)
         presetBox.addItem (presets[(size_t) i].name, i + 1);
@@ -319,7 +312,6 @@ CoggAudioEditor::CoggAudioEditor (CoggAudioProcessor& p)
     addAndMakeVisible (grindSlider);
     addAndMakeVisible (grindLabel);
 
-    // Window: widened from 560 → 650 to fit gain knob + push knobs right
     setSize (720, 300);
     startTimerHz (30);
 }
@@ -346,7 +338,6 @@ void CoggAudioEditor::setupKnob (juce::Slider& s, juce::Label& l,
                            juce::MathConstants<float>::pi * 2.75f, true);
     s.addMouseListener (this, false);
     addAndMakeVisible (s);
-
     l.setText (text, juce::dontSendNotification);
     l.setFont (juce::Font (9.5f).boldened());
     l.setColour (juce::Label::textColourId, CoggColours::textDim);
@@ -360,7 +351,6 @@ void CoggAudioEditor::setupFader (juce::Slider& s, juce::Label& l,
     s.setSliderStyle (juce::Slider::LinearVertical);
     s.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     addAndMakeVisible (s);
-
     l.setText (text, juce::dontSendNotification);
     l.setFont (juce::Font (9.5f).boldened());
     l.setColour (juce::Label::textColourId, CoggColours::textDim);
@@ -368,8 +358,6 @@ void CoggAudioEditor::setupFader (juce::Slider& s, juce::Label& l,
     addAndMakeVisible (l);
 }
 
-//==============================================================================
-// Preset handling
 //==============================================================================
 void CoggAudioEditor::presetChanged()
 {
@@ -383,10 +371,8 @@ void CoggAudioEditor::stepPreset (int direction)
     const auto& presets  = CoggAudioProcessor::getPresets();
     const int numPresets = (int) presets.size();
     if (numPresets == 0) return;
-
     int currentIndex = presetBox.getSelectedId() - 1;
     if (currentIndex < 0) currentIndex = 0;
-
     int newIndex = (currentIndex + direction + numPresets) % numPresets;
     presetBox.setSelectedId (newIndex + 1, juce::sendNotificationSync);
 }
@@ -395,63 +381,53 @@ void CoggAudioEditor::timerCallback()
 {
     const float grind = audioProcessor.apvts.getRawParameterValue ("grind")    ->load();
     const float grit  = audioProcessor.apvts.getRawParameterValue ("harmonics")->load();
-
     gear.setGrindValue (grind);
     scope.setGrindValue (grind);
     scope.setGritValue (grit);
     scope.setScatterValue (0.0f);
     audioProcessor.fillScopeBuffer (scope);
-
     const int processorIndex = audioProcessor.getCurrentPresetIndex();
     if (presetBox.getSelectedId() != processorIndex + 1)
         presetBox.setSelectedId (processorIndex + 1, juce::dontSendNotification);
 }
 
 //==============================================================================
-// Paint
-//==============================================================================
 void CoggAudioEditor::paint (juce::Graphics& g)
 {
-    const int W           = getWidth();
-    const int H           = getHeight();
-    const int presetBarH  = 28;
+    const int W          = getWidth();
+    const int H          = getHeight();
+    const int presetBarH = 28;
 
     g.fillAll (CoggColours::bg);
 
-    // Preset bar strip
     g.setColour (CoggColours::panel);
     g.fillRect (0, 0, W, presetBarH);
     g.setColour (CoggColours::divider);
     g.drawHorizontalLine (presetBarH, 0.0f, (float) W);
 
-    // Left panel
     g.setColour (CoggColours::panel);
     g.fillRect (0, presetBarH, kLeftPanelW, H - presetBarH);
     g.setColour (CoggColours::divider);
     g.drawVerticalLine (kLeftPanelW, (float) presetBarH, (float) H);
 
-    // Divider between gain knob and the three knobs inside left panel
+    // Divider inside left panel between left-half knobs and right-half knobs
     g.setColour (CoggColours::divider);
     g.drawVerticalLine (kLeftPanelW / 2, (float) presetBarH, (float) H);
 
-    // Right panel
     g.setColour (CoggColours::panel);
     g.fillRect (W - kRightPanelW, presetBarH, kRightPanelW, H - presetBarH);
     g.setColour (CoggColours::divider);
     g.drawVerticalLine (W - kRightPanelW, (float) presetBarH, (float) H);
 
-    // COGG title
     g.setColour (juce::Colours::white);
     g.setFont (juce::Font (20.0f).boldened());
     g.drawText ("COGG", W - kRightPanelW + 4, presetBarH + 6, kRightPanelW - 8, 24,
                 juce::Justification::centredRight);
-
     g.setColour (CoggColours::textDim);
     g.setFont (juce::Font (8.0f));
     g.drawText ("BY PLASMATIC", W - kRightPanelW + 4, presetBarH + 30, kRightPanelW - 8, 12,
                 juce::Justification::centredRight);
 
-    // Rivets
     const int rivetPositions[][2] = {
         {6,          presetBarH + 6}, {W - 10,               presetBarH + 6},
         {6,          H - 10},         {W - 10,               H - 10},
@@ -466,7 +442,6 @@ void CoggAudioEditor::paint (juce::Graphics& g)
         g.drawEllipse ((float) rp[0] - 3, (float) rp[1] - 3, 6, 6, 0.5f);
     }
 
-    // GRIND label
     g.setColour (CoggColours::textDim);
     g.setFont (juce::Font (9.0f).boldened());
     const int centreZoneX = kLeftPanelW;
@@ -476,8 +451,6 @@ void CoggAudioEditor::paint (juce::Graphics& g)
 }
 
 //==============================================================================
-// Layout
-//==============================================================================
 void CoggAudioEditor::resized()
 {
     const int W          = getWidth();
@@ -485,44 +458,53 @@ void CoggAudioEditor::resized()
     const int labelH     = 14;
     const int presetBarH = 28;
 
-    // ── Preset bar: label | < | combo | > ────────────────────────────────
+    // ── Preset bar ────────────────────────────────────────────────────────
     {
         const int margin = 8;
         const int btnW   = 22;
         const int labelW = 50;
         const int gap    = 4;
-
         int px = margin;
         presetLabel.setBounds (px, 0, labelW, presetBarH);
         px += labelW + gap;
-
         prevPresetBtn.setBounds (px, 4, btnW, presetBarH - 8);
         px += btnW + gap;
-
         const int comboW = W - px - btnW - gap - margin;
         presetBox.setBounds (px, 4, comboW, presetBarH - 8);
         px += comboW + gap;
-
         nextPresetBtn.setBounds (px, 4, btnW, presetBarH - 8);
     }
 
     const int contentTop = presetBarH;
     const int contentH   = H - presetBarH;
 
-    // ── Left panel: gain knob (left half) + 3 knobs (right half) ─────────
+    // ── Left panel ────────────────────────────────────────────────────────
     {
-        const int halfW  = kLeftPanelW / 2;   // 80px each half
-        const int knobH  = (contentH - 20) / 3;
+        const int halfW  = kLeftPanelW / 2;   // 100px each half
         const int margin = 4;
 
-        // Gain knob — centred in left half, nudged up slightly
-        const int gainKnobSize = halfW - margin * 2;
-        const int gainKnobX    = margin;
-        const int gainKnobY    = contentTop + (contentH - gainKnobSize - labelH - 4) / 2 - 16;
-        makeupGainLabel.setBounds (gainKnobX, gainKnobY, halfW - margin, labelH);
-        makeupGainSlider.setBounds (gainKnobX, gainKnobY + labelH, gainKnobSize, gainKnobSize);
+        // Each knob slot height
+        const int knobSlotH = contentH / 3;  // smaller — two knobs take 2/3 of height
+
+        // Total group height = convPitch knob slot + makeupGain knob slot
+        const int groupH = knobSlotH * 2;
+        // Y-centre the group within the content area
+        const int groupY = contentTop + (contentH - groupH) / 2;
+
+        const int knobW = halfW - margin * 2;
+
+        // makeupGain knob — top of the group
+        const int mgY = groupY;
+        makeupGainLabel.setBounds  (margin, mgY, halfW - margin, labelH);
+        makeupGainSlider.setBounds (margin, mgY + labelH, knobW, knobSlotH - labelH - 4);
+
+        // convPitch (TONE) knob — bottom of the group
+        const int cpY = groupY + knobSlotH;
+        convPitchLabel.setBounds  (margin, cpY, halfW - margin, labelH);
+        convPitchSlider.setBounds (margin, cpY + labelH, knobW, knobSlotH - labelH - 4);
 
         // Three knobs in right half of left panel
+        const int knobH = (contentH - 20) / 3;
         int ky = contentTop + 10;
         for (auto pair : { std::make_pair (&gritSlider,   &gritLabel),
                            std::make_pair (&metalSlider,  &metalLabel),
@@ -534,15 +516,13 @@ void CoggAudioEditor::resized()
         }
     }
 
-    // ── Centre: gear + grind knob ─────────────────────────────────────────
+    // ── Centre gear + grind ───────────────────────────────────────────────
     {
         const int centreZoneX = kLeftPanelW;
         const int centreZoneW = W - kLeftPanelW - kRightPanelW;
         const int gearSize    = contentH - 20;
         const int gearX       = centreZoneX + (centreZoneW - gearSize) / 2;
-
         gear.setBounds (gearX, contentTop + 10, gearSize, gearSize);
-
         const int knobSize = (int) (gearSize * 0.52f);
         const int knobX    = gearX + (gearSize - knobSize) / 2;
         const int knobY    = contentTop + 10 + (gearSize - knobSize) / 2;
@@ -550,18 +530,17 @@ void CoggAudioEditor::resized()
         grindLabel .setBounds (gearX, contentTop + 10 + gearSize - 20, gearSize, 16);
     }
 
-    // ── Right panel: scope + faders ───────────────────────────────────────
+    // ── Right panel ───────────────────────────────────────────────────────
     {
         const int scopeMargin = 10;
         const int rpX    = W - kRightPanelW + 2 + scopeMargin;
         const int rpW    = kRightPanelW - 4 - scopeMargin * 2;
         const int scopeH = contentH / 2 - 10;
         scope.setBounds (rpX, contentTop + 46, rpW, scopeH);
-
         const int faderAreaY = contentTop + 46 + scopeH + 8;
         const int faderH     = H - faderAreaY - labelH - 8;
-        const int faderW     = rpW / 3;
-        int fx = rpX;
+        const int faderW     = (kRightPanelW - 4) / 3;
+        int fx = W - kRightPanelW + 2;
         for (auto pair : { std::make_pair (&upFader,   &upLabel),
                            std::make_pair (&downFader, &downLabel),
                            std::make_pair (&mixFader,  &mixLabel) })

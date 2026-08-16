@@ -33,9 +33,9 @@ CoggAudioProcessor::createParameterLayout()
     params.push_back (makeParam ("pitchUp",    "Pitch Up",     juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),  12.0f));
     params.push_back (makeParam ("pitchDown",  "Pitch Down",   juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),  12.0f));
     params.push_back (makeParam ("mix",        "Dry/Wet",      juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 1.0f));
-
-    // ── Makeup gain: visible, automatable, -20 dB to +6 dB, default -6 dB ──
     params.push_back (makeParam ("makeupGain", "Makeup Gain",  juce::NormalisableRange<float> (-20.0f, 6.0f,   0.1f), -10.0f));
+    // Metal convolution pitch: -24 to +24 semitones, snaps to integers within ±0.05
+    params.push_back (makeParam ("convPitch",  "Metal Pitch",  juce::NormalisableRange<float> (-24.0f, 24.0f,  0.01f), 0.0f));
 
     // ── Hidden internal parameters ─────────────────────────────────────────
     params.push_back (makeHidden ("brightness", "Brightness",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.6f));
@@ -89,7 +89,7 @@ void CoggAudioProcessor::loadPreset (int index)
     setParam ("pitchUp",   p.pitchUp);
     setParam ("pitchDown", p.pitchDown);
     setParam ("mix",       p.mix);
-    // makeupGain intentionally not reset by presets — user keeps their gain staging
+    // makeupGain and convPitch intentionally not reset by presets
 }
 
 //==============================================================================
@@ -165,6 +165,7 @@ void CoggAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     outputGain.setRampDurationSeconds (0.02);
     makeupGain.prepare (stereoSpec);
     makeupGain.setRampDurationSeconds (0.02);
+    convPitchShifter.prepare (sampleRate, samplesPerBlock, numCh);
     convolution.prepare (stereoSpec);
     dryBuffer.setSize (numCh, samplesPerBlock);
     loadMetalIR();
@@ -174,6 +175,7 @@ void CoggAudioProcessor::releaseResources()
 {
     pitchShifter.reset();
     transientShaper.reset();
+    convPitchShifter.reset();
     for (int ch = 0; ch < 2; ++ch)
     {
         harmonicShaper[ch].reset();
@@ -220,6 +222,13 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     const float makeupGainDb = apvts.getRawParameterValue ("makeupGain") ->load();
     const float mix          = apvts.getRawParameterValue ("mix")        ->load();
 
+    // convPitch: snap to integer if within ±0.05 of one
+    float rawConvPitch = apvts.getRawParameterValue ("convPitch")->load();
+    const float nearestInt = std::round (rawConvPitch);
+    if (std::abs (rawConvPitch - nearestInt) < 0.05f)
+        rawConvPitch = nearestInt;
+    const float convPitchSemitones = rawConvPitch;
+
     if (mix < 0.005f)
         return;
 
@@ -240,7 +249,9 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     pp.pitchMod = impact * 12.0f;
     pitchShifter.setParameters (pp);
     pitchShifter.setTransientLevel (transientShaper.getTransientLevel());
-    pitchShifter.process (buffer);
+
+    if (pp.upSemitones > 0.01f || pp.downSemitones > 0.01f)
+        pitchShifter.process (buffer);
 
     if (harmonics > 0.001f)
     {
@@ -276,11 +287,30 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
 
     if (convMix > 0.001f)
     {
+        // Save pre-convolution signal for dry blend
         juce::AudioBuffer<float> preBuf (numCh, numSamples);
         for (int ch = 0; ch < numCh; ++ch)
             preBuf.copyFrom (ch, 0, buffer, ch, 0, numSamples);
+
+        // Run convolution on buffer to get wet reverb signal
         auto block = juce::dsp::AudioBlock<float> (buffer);
         convolution.process (juce::dsp::ProcessContextReplacing<float> (block));
+
+        // Pitch shift the wet reverb output only
+        if (std::abs (convPitchSemitones) > 0.01f)
+        {
+            PitchShifter::Parameters cpp;
+            cpp.upSemitones   = convPitchSemitones > 0.0f ? convPitchSemitones : 0.0f;
+            cpp.downSemitones = convPitchSemitones < 0.0f ? -convPitchSemitones : 0.0f;
+            cpp.upMix         = convPitchSemitones > 0.0f ? 1.0f : 0.0f;
+            cpp.downMix       = convPitchSemitones < 0.0f ? 1.0f : 0.0f;
+            cpp.dryMix        = 0.0f;  // pure pitch shifted reverb, no dry pass-through
+            cpp.pitchMod      = 0.0f;
+            convPitchShifter.setParameters (cpp);
+            convPitchShifter.process (buffer);  // buffer now = pitch-shifted wet reverb
+        }
+
+        // Blend: pitch-shifted wet reverb + original pre-convolution dry
         for (int ch = 0; ch < numCh; ++ch)
         {
             buffer.applyGain (ch, 0, numSamples, convMix);
@@ -288,21 +318,18 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         }
     }
 
-    // Internal output gain (hidden)
     outputGain.setGainDecibels (outGainDb);
     {
         auto block = juce::dsp::AudioBlock<float> (buffer);
         outputGain.process (juce::dsp::ProcessContextReplacing<float> (block));
     }
 
-    // Dry/wet blend
     for (int ch = 0; ch < numCh; ++ch)
     {
         buffer.applyGain (ch, 0, numSamples, mix);
         buffer.addFrom (ch, 0, dryBuffer, ch, 0, numSamples, 1.0f - mix);
     }
 
-    // Noise gate
     {
         const float* inputSig   = dryBuffer.getReadPointer (0);
         const float attackCoef  = 1.0f - std::exp (-1.0f / (kGateAttack  * (float) currentSampleRate));
@@ -321,19 +348,18 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
         if (gateEnv < kGateThresh * 0.01f)
         {
             pitchShifter.reset();
+            convPitchShifter.reset();
             transientShaper.reset();
             dryBuffer.clear();
         }
     }
 
-    // ── Makeup gain applied last — after dry/wet and gate ─────────────────
     makeupGain.setGainDecibels (makeupGainDb);
     {
         auto block = juce::dsp::AudioBlock<float> (buffer);
         makeupGain.process (juce::dsp::ProcessContextReplacing<float> (block));
     }
 
-    // Scope ring buffer
     {
         const float* src = buffer.getReadPointer (0);
         int wp = scopeWritePos.load (std::memory_order_relaxed);
@@ -392,6 +418,7 @@ void CoggAudioProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer,
                                                juce::MidiBuffer&)
 {
     pitchShifter.reset();
+    convPitchShifter.reset();
     transientShaper.reset();
     gateEnv = 0.0f;
     dryBuffer.clear();

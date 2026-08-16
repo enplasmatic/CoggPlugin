@@ -59,11 +59,11 @@ public:
     {
         juce::String name;
         float grind;
-        float harmonics;   // "Grit" knob
-        float convMix;     // "Metal" knob
+        float harmonics;
+        float convMix;
         float impact;
-        float pitchUp;      // semitones, 0-24
-        float pitchDown;    // semitones, 0-24
+        float pitchUp;
+        float pitchDown;
         float mix;
     };
 
@@ -73,6 +73,7 @@ public:
 
 private:
     PitchShifter         pitchShifter;
+    PitchShifter         convPitchShifter;   // ← pitches signal fed into metal convolution
     TransientMetalShaper transientShaper;
 
     std::array<juce::dsp::WaveShaper<float>, 2> harmonicShaper;
@@ -80,7 +81,7 @@ private:
     std::array<juce::dsp::StateVariableTPTFilter<float>, 2> antiAliasFilter;
 
     juce::dsp::Gain<float>      outputGain;
-    juce::dsp::Gain<float>      makeupGain;   // ← new: visible makeup gain
+    juce::dsp::Gain<float>      makeupGain;
     juce::dsp::Convolution      convolution;
     juce::AudioBuffer<float>    dryBuffer;
     double currentSampleRate = 44100.0;

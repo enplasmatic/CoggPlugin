@@ -60,6 +60,7 @@ public:
     void drawLinearSlider (juce::Graphics&, int x, int y, int w, int h,
                            float sliderPos, float minPos, float maxPos,
                            juce::Slider::SliderStyle, juce::Slider&) override;
+    juce::Font getLabelFont (juce::Label&) override;
 };
 
 //==============================================================================
@@ -81,12 +82,16 @@ private:
 
     using SliderAtt = juce::AudioProcessorValueTreeState::SliderAttachment;
 
-    // ── Makeup gain (leftmost knob in left panel) ─────────────────────────
+    // ── Left half of left panel: conv pitch (top) + makeup gain (bottom) ──
+    juce::Slider convPitchSlider;
+    juce::Label  convPitchLabel;
+    SliderAtt    convPitchAtt;
+
     juce::Slider makeupGainSlider;
     juce::Label  makeupGainLabel;
     SliderAtt    makeupGainAtt;
 
-    // ── Left panel knobs ──────────────────────────────────────────────────
+    // ── Right half of left panel: 3 knobs ────────────────────────────────
     juce::Slider gritSlider, metalSlider, impactSlider;
     juce::Label  gritLabel,  metalLabel,  impactLabel;
     SliderAtt    gritAtt,    metalAtt,    impactAtt;

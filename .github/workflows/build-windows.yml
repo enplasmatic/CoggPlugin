@@ -1,4 +1,4 @@
-name: Build Windows VST3
+name: Build VST3/AU
 
 on:
   push:
@@ -68,7 +68,6 @@ jobs:
       - name: Build
         run: cmake --build build --config Release --parallel
 
-      # ── Pre-sign + de-quarantine so users don't need to run Terminal commands ──
       - name: Ad-hoc sign VST3
         run: |
           VST3_PATH=$(find build -iname "*.vst3" -type d | head -n 1)
@@ -98,3 +97,62 @@ jobs:
           name: Cogg-Mac-AU
           path: build/**/*.component
           if-no-files-found: warn
+
+  build-linux:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libasound2-dev \
+            libjack-jackd2-dev \
+            libfreetype6-dev \
+            libx11-dev \
+            libxcomposite-dev \
+            libxcursor-dev \
+            libxext-dev \
+            libxinerama-dev \
+            libxrandr-dev \
+            libxrender-dev \
+            libglu1-mesa-dev \
+            mesa-common-dev \
+            libcurl4-openssl-dev \
+            libwebkit2gtk-4.0-dev \
+            cmake \
+            ninja-build
+
+      - name: Cache JUCE
+        uses: actions/cache@v4
+        id: cache-juce
+        with:
+          path: JUCE
+          key: juce-8.0.13
+
+      - name: Clone JUCE
+        if: steps.cache-juce.outputs.cache-hit != 'true'
+        run: git clone --branch 8.0.13 --depth 1 https://github.com/juce-framework/JUCE.git
+
+      - name: Configure CMake
+        run: |
+          cmake -B build \
+            -G Ninja \
+            -DJUCE_PATH=./JUCE \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Locate VST3
+        run: find build -iname "*.vst3" -print
+
+      - name: Upload VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cogg-Linux-VST3
+          path: build/**/*.vst3
+          if-no-files-found: error

@@ -37,6 +37,10 @@ CoggAudioProcessor::createParameterLayout()
     // Metal convolution pitch: -24 to +24 semitones, snaps to integers within ±0.05
     params.push_back (makeParam ("convPitch",  "Metal Pitch",  juce::NormalisableRange<float> (-24.0f, 24.0f,  0.01f), 0.0f));
 
+    // ── Metal pre-dist toggle: 0 = parallel (default), 1 = pre-distortion ──
+    params.push_back (std::make_unique<juce::AudioParameterBool> (
+        juce::ParameterID ("metalPreDist", 1), "Metal Pre-Dist", false));
+
     // ── Hidden internal parameters ─────────────────────────────────────────
     params.push_back (makeHidden ("brightness", "Brightness",  juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.6f));
     params.push_back (makeHidden ("upMix",      "Up Mix",      juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.5f));
@@ -63,6 +67,14 @@ const std::vector<CoggAudioProcessor::Preset>& CoggAudioProcessor::getPresets()
         { "WIRE",       0.15f, 0.60f, 0.20f, 0.70f, 24.0f,  0.0f, 0.70f },
         { "FURNACE",    0.80f, 0.70f, 0.90f, 0.45f,  2.9f,  2.9f, 1.00f },
         { "TUNGSTEN",   1.00f, 0.85f, 0.10f, 1.00f,  0.0f,  0.0f, 1.00f },
+        { "SLAG",       0.60f, 0.50f, 0.75f, 0.60f,  0.0f, 12.0f, 1.00f },
+        { "REBAR",      0.70f, 0.80f, 0.15f, 0.90f,  7.0f,  0.0f, 1.00f },
+        { "ACID BATH",  0.30f, 0.40f, 0.95f, 0.10f, 12.0f, 12.0f, 0.65f },
+        { "PISTON",     0.85f, 0.55f, 0.00f, 1.00f,  0.0f, 24.0f, 1.00f },
+        { "CINDER",     0.20f, 0.35f, 0.55f, 0.05f,  0.0f,  0.0f, 0.45f },
+        { "REACTOR",    1.00f, 0.95f, 0.70f, 0.75f, 18.0f, 18.0f, 1.00f },
+        { "BARBED",     0.55f, 1.00f, 0.10f, 0.50f, 24.0f,  0.0f, 0.90f },
+        { "COLDWELD",   0.08f, 0.20f, 0.85f, 0.00f,  0.0f, 24.0f, 0.55f },
     };
     return presets;
 }
@@ -221,6 +233,7 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     const float outGainDb    = apvts.getRawParameterValue ("outputGain") ->load();
     const float makeupGainDb = apvts.getRawParameterValue ("makeupGain") ->load();
     const float mix          = apvts.getRawParameterValue ("mix")        ->load();
+    const bool  metalPreDist = apvts.getRawParameterValue ("metalPreDist")->load() > 0.5f;
 
     // convPitch: snap to integer if within ±0.05 of one
     float rawConvPitch = apvts.getRawParameterValue ("convPitch")->load();
@@ -270,6 +283,46 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             buffer.addFrom (ch, 0, hBuf, ch, 0, numSamples, harmonics * 0.7f);
     }
 
+    // ── PRE-DIST mode: run metal convolution BEFORE distortion ───────────────
+    if (metalPreDist && convMix > 0.001f)
+    {
+        // Save signal before convolution for dry blend
+        juce::AudioBuffer<float> preBuf (numCh, numSamples);
+        for (int ch = 0; ch < numCh; ++ch)
+            preBuf.copyFrom (ch, 0, buffer, ch, 0, numSamples);
+
+        // Convolution on a copy — we don't want to distort the wet reverb separately
+        juce::AudioBuffer<float> convBuf (numCh, numSamples);
+        for (int ch = 0; ch < numCh; ++ch)
+            convBuf.copyFrom (ch, 0, buffer, ch, 0, numSamples);
+        {
+            auto block = juce::dsp::AudioBlock<float> (convBuf);
+            convolution.process (juce::dsp::ProcessContextReplacing<float> (block));
+        }
+
+        // Optional pitch-shift on the reverb output
+        if (std::abs (convPitchSemitones) > 0.01f)
+        {
+            PitchShifter::Parameters cpp;
+            cpp.upSemitones   = convPitchSemitones > 0.0f ? convPitchSemitones : 0.0f;
+            cpp.downSemitones = convPitchSemitones < 0.0f ? -convPitchSemitones : 0.0f;
+            cpp.upMix         = convPitchSemitones > 0.0f ? 1.0f : 0.0f;
+            cpp.downMix       = convPitchSemitones < 0.0f ? 1.0f : 0.0f;
+            cpp.dryMix        = 0.0f;
+            cpp.pitchMod      = 0.0f;
+            convPitchShifter.setParameters (cpp);
+            convPitchShifter.process (convBuf);
+        }
+
+        // Blend reverb into signal BEFORE distortion — the whole mix will get crushed
+        for (int ch = 0; ch < numCh; ++ch)
+        {
+            buffer.applyGain (ch, 0, numSamples, 1.0f - convMix);
+            buffer.addFrom   (ch, 0, convBuf, ch, 0, numSamples, convMix);
+        }
+    }
+
+    // ── Distortion (always) ───────────────────────────────────────────────────
     buffer.applyGain (drive);
     for (int ch = 0; ch < numCh && ch < 2; ++ch)
     {
@@ -285,9 +338,10 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             data[i] = antiAliasFilter[ch].processSample (0, data[i]);
     }
 
-    if (convMix > 0.001f)
+    // ── PARALLEL mode (default): run metal convolution AFTER distortion ───────
+    if (!metalPreDist && convMix > 0.001f)
     {
-        // Save pre-convolution signal for dry blend
+        // Save post-distortion signal for dry blend
         juce::AudioBuffer<float> preBuf (numCh, numSamples);
         for (int ch = 0; ch < numCh; ++ch)
             preBuf.copyFrom (ch, 0, buffer, ch, 0, numSamples);
@@ -304,10 +358,10 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
             cpp.downSemitones = convPitchSemitones < 0.0f ? -convPitchSemitones : 0.0f;
             cpp.upMix         = convPitchSemitones > 0.0f ? 1.0f : 0.0f;
             cpp.downMix       = convPitchSemitones < 0.0f ? 1.0f : 0.0f;
-            cpp.dryMix        = 0.0f;  // pure pitch shifted reverb, no dry pass-through
+            cpp.dryMix        = 0.0f;
             cpp.pitchMod      = 0.0f;
             convPitchShifter.setParameters (cpp);
-            convPitchShifter.process (buffer);  // buffer now = pitch-shifted wet reverb
+            convPitchShifter.process (buffer);
         }
 
         // Blend: pitch-shifted wet reverb + original pre-convolution dry

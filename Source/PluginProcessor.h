@@ -97,3 +97,9 @@ private:
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CoggAudioProcessor)
 };
+
+// Convenience: read metalPreDist as bool
+inline bool getMetalPreDist (juce::AudioProcessorValueTreeState& apvts)
+{
+    return apvts.getRawParameterValue ("metalPreDist")->load() > 0.5f;
+}

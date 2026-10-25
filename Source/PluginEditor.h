@@ -80,7 +80,8 @@ private:
     CoggAudioProcessor& audioProcessor;
     CoggLookAndFeel laf;
 
-    using SliderAtt = juce::AudioProcessorValueTreeState::SliderAttachment;
+    using SliderAtt  = juce::AudioProcessorValueTreeState::SliderAttachment;
+    using ButtonAtt  = juce::AudioProcessorValueTreeState::ButtonAttachment;
 
     // ── Left half of left panel: conv pitch (top) + makeup gain (bottom) ──
     juce::Slider convPitchSlider;
@@ -95,6 +96,10 @@ private:
     juce::Slider gritSlider, metalSlider, impactSlider;
     juce::Label  gritLabel,  metalLabel,  impactLabel;
     SliderAtt    gritAtt,    metalAtt,    impactAtt;
+
+    // ── Metal pre-dist toggle ─────────────────────────────────────────────
+    juce::TextButton metalPreDistBtn { "PRE" };
+    ButtonAtt        metalPreDistAtt;
 
     // ── Grind (centre) ────────────────────────────────────────────────────
     juce::Slider grindSlider;

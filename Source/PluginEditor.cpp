@@ -242,7 +242,8 @@ CoggAudioEditor::CoggAudioEditor (CoggAudioProcessor& p)
       grindAtt      (p.apvts, "grind",      grindSlider),
       upAtt         (p.apvts, "pitchUp",    upFader),
       downAtt       (p.apvts, "pitchDown",  downFader),
-      mixAtt        (p.apvts, "mix",        mixFader)
+      mixAtt           (p.apvts, "mix",          mixFader),
+      metalPreDistAtt  (p.apvts, "metalPreDist", metalPreDistBtn)
 {
     setLookAndFeel (&laf);
 
@@ -271,6 +272,14 @@ CoggAudioEditor::CoggAudioEditor (CoggAudioProcessor& p)
     setupKnob (gritSlider,   gritLabel,   "GRIT");
     setupKnob (metalSlider,  metalLabel,  "METAL");
     setupKnob (impactSlider, impactLabel, "IMPACT");
+
+    // ── Metal pre-dist toggle button ──────────────────────────────────────
+    metalPreDistBtn.setClickingTogglesState (true);
+    metalPreDistBtn.setColour (juce::TextButton::buttonColourId,   juce::Colour (0xff1a1a1a));
+    metalPreDistBtn.setColour (juce::TextButton::buttonOnColourId, CoggColours::accent);
+    metalPreDistBtn.setColour (juce::TextButton::textColourOffId,  CoggColours::textDim);
+    metalPreDistBtn.setColour (juce::TextButton::textColourOnId,   juce::Colours::white);
+    addAndMakeVisible (metalPreDistBtn);
 
     // ── Grind ─────────────────────────────────────────────────────────────
     grindSlider.setSliderStyle (juce::Slider::RotaryVerticalDrag);
@@ -506,14 +515,26 @@ void CoggAudioEditor::resized()
         // Three knobs in right half of left panel
         const int knobH = (contentH - 20) / 3;
         int ky = contentTop + 10;
-        for (auto pair : { std::make_pair (&gritSlider,   &gritLabel),
-                           std::make_pair (&metalSlider,  &metalLabel),
-                           std::make_pair (&impactSlider, &impactLabel) })
+
+        // GRIT
+        gritLabel .setBounds (halfW, ky, halfW, labelH);
+        gritSlider.setBounds (halfW + margin, ky + labelH, halfW - margin * 2, knobH - labelH - 4);
+        ky += knobH;
+
+        // METAL — label on left, PRE toggle button on right of same row
         {
-            pair.second->setBounds (halfW, ky, halfW, labelH);
-            pair.first ->setBounds (halfW + margin, ky + labelH, halfW - margin * 2, knobH - labelH - 4);
-            ky += knobH;
+            constexpr int btnW = 26;
+            constexpr int btnH = 13;
+            const int labelAvailW = halfW - btnW - 2;
+            metalLabel.setBounds (halfW, ky, labelAvailW, labelH);
+            metalPreDistBtn.setBounds (halfW + labelAvailW + 2, ky, btnW, btnH);
+            metalSlider.setBounds (halfW + margin, ky + labelH, halfW - margin * 2, knobH - labelH - 4);
         }
+        ky += knobH;
+
+        // IMPACT
+        impactLabel .setBounds (halfW, ky, halfW, labelH);
+        impactSlider.setBounds (halfW + margin, ky + labelH, halfW - margin * 2, knobH - labelH - 4);
     }
 
     // ── Centre gear + grind ───────────────────────────────────────────────

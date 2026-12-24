@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 #include "PluginProcessor.h"
+#include "CoggFontData.h"
 
 namespace CoggColours
 {
@@ -127,6 +128,9 @@ void ScopeComponent::paint (juce::Graphics& g)
 //==============================================================================
 CoggLookAndFeel::CoggLookAndFeel()
 {
+    regularFace = juce::Typeface::createSystemTypefaceFor (CoggFontData::regular, CoggFontData::regularSize);
+    boldFace    = juce::Typeface::createSystemTypefaceFor (CoggFontData::bold,    CoggFontData::boldSize);
+
     setColour (juce::Slider::rotarySliderFillColourId,         CoggColours::accent);
     setColour (juce::Slider::rotarySliderOutlineColourId,      CoggColours::knobTrack);
     setColour (juce::Slider::thumbColourId,                    CoggColours::accent);
@@ -197,11 +201,40 @@ void CoggLookAndFeel::drawRotarySlider (juce::Graphics& g,
     g.drawLine (cx, cy, px, py, 2.0f);
 }
 
+juce::Font CoggLookAndFeel::font (float height, bool bold) const
+{
+    // Barlow Semi Condensed is narrower and sits smaller than Helvetica/Arial at the same
+    // height, so every size in the UI is scaled up a little. Change this one number to
+    // make all text bigger or smaller.
+    constexpr float kFontScale = 1.12f;
+
+    const auto& face = bold ? boldFace : regularFace;
+    if (face.get() == nullptr)   // font failed to load: fall back to the system font
+        return juce::Font (juce::FontOptions (height, bold ? juce::Font::bold : juce::Font::plain));
+
+    return juce::Font (juce::FontOptions (face).withHeight (height * kFontScale));
+}
+
 juce::Font CoggLookAndFeel::getLabelFont (juce::Label& label)
 {
     if (label.isBeingEdited())
-        return juce::Font (9.0f);
-    return juce::Font (11.0f);
+        return font (9.0f);
+    return font (11.0f);
+}
+
+juce::Font CoggLookAndFeel::getComboBoxFont (juce::ComboBox&)
+{
+    return font (13.0f);
+}
+
+juce::Font CoggLookAndFeel::getPopupMenuFont()
+{
+    return font (13.0f);
+}
+
+juce::Font CoggLookAndFeel::getTextButtonFont (juce::TextButton&, int buttonHeight)
+{
+    return font (juce::jmin (12.0f, (float) buttonHeight * 0.6f), true);
 }
 
 void CoggLookAndFeel::drawLinearSlider (juce::Graphics& g,
@@ -239,11 +272,11 @@ CoggAudioEditor::CoggAudioEditor (CoggAudioProcessor& p)
       gritAtt       (p.apvts, "harmonics",  gritSlider),
       metalAtt      (p.apvts, "convMix",    metalSlider),
       impactAtt     (p.apvts, "impact",     impactSlider),
+      metalPreDistAtt (p.apvts, "metalPreDist", metalPreDistBtn),
       grindAtt      (p.apvts, "grind",      grindSlider),
-      upAtt         (p.apvts, "pitchUp",    upFader),
-      downAtt       (p.apvts, "pitchDown",  downFader),
-      mixAtt           (p.apvts, "mix",          mixFader),
-      metalPreDistAtt  (p.apvts, "metalPreDist", metalPreDistBtn)
+      layer1Att     (p.apvts, "layer1",     layer1Knob),
+      layer2Att     (p.apvts, "layer2",     layer2Knob),
+      mixAtt        (p.apvts, "mix",        mixKnob)
 {
     setLookAndFeel (&laf);
 
@@ -288,14 +321,28 @@ CoggAudioEditor::CoggAudioEditor (CoggAudioProcessor& p)
                                      juce::MathConstants<float>::pi * 2.75f, true);
     grindSlider.setName ("GRIND");
     grindLabel.setText ("GRIND", juce::dontSendNotification);
-    grindLabel.setFont (juce::Font (9.5f).boldened());
+    grindLabel.setFont (laf.font (9.5f, true));
     grindLabel.setColour (juce::Label::textColourId, CoggColours::accent);
     grindLabel.setJustificationType (juce::Justification::centred);
 
-    // ── Right panel faders ────────────────────────────────────────────────
-    setupFader (upFader,   upLabel,   "UP");
-    setupFader (downFader, downLabel, "DOWN");
-    setupFader (mixFader,  mixLabel,  "MIX");
+    // ── Right panel knobs ─────────────────────────────────────────────────
+    setupKnob (layer1Knob, layer1Label, "LAYER 1");
+    setupKnob (layer2Knob, layer2Label, "LAYER 2");
+    setupKnob (mixKnob,    mixLabel,    "MIX");
+    for (auto* s : { &layer1Knob, &layer2Knob, &mixKnob })
+        s->setColour (juce::Slider::textBoxTextColourId, juce::Colours::white);
+
+    // Layers snap to whole semitones when within +-0.05 (same behaviour as TONE)
+    for (auto* s : { &layer1Knob, &layer2Knob })
+    {
+        s->onValueChange = [s]
+        {
+            const float v = (float) s->getValue();
+            const float nearest = std::round (v);
+            if (std::abs (v - nearest) < 0.05f && v != nearest)
+                s->setValue (nearest, juce::sendNotificationSync);
+        };
+    }
 
     // ── Preset bar ────────────────────────────────────────────────────────
     const auto& presets = CoggAudioProcessor::getPresets();
@@ -306,7 +353,7 @@ CoggAudioEditor::CoggAudioEditor (CoggAudioProcessor& p)
     addAndMakeVisible (presetBox);
 
     presetLabel.setText ("PRESET", juce::dontSendNotification);
-    presetLabel.setFont (juce::Font (8.5f).boldened());
+    presetLabel.setFont (laf.font (8.5f, true));
     presetLabel.setColour (juce::Label::textColourId, CoggColours::textDim);
     presetLabel.setJustificationType (juce::Justification::centredLeft);
     addAndMakeVisible (presetLabel);
@@ -348,20 +395,7 @@ void CoggAudioEditor::setupKnob (juce::Slider& s, juce::Label& l,
     s.addMouseListener (this, false);
     addAndMakeVisible (s);
     l.setText (text, juce::dontSendNotification);
-    l.setFont (juce::Font (9.5f).boldened());
-    l.setColour (juce::Label::textColourId, CoggColours::textDim);
-    l.setJustificationType (juce::Justification::centred);
-    addAndMakeVisible (l);
-}
-
-void CoggAudioEditor::setupFader (juce::Slider& s, juce::Label& l,
-                                   const juce::String& text)
-{
-    s.setSliderStyle (juce::Slider::LinearVertical);
-    s.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
-    addAndMakeVisible (s);
-    l.setText (text, juce::dontSendNotification);
-    l.setFont (juce::Font (9.5f).boldened());
+    l.setFont (laf.font (9.5f, true));
     l.setColour (juce::Label::textColourId, CoggColours::textDim);
     l.setJustificationType (juce::Justification::centred);
     addAndMakeVisible (l);
@@ -429,11 +463,11 @@ void CoggAudioEditor::paint (juce::Graphics& g)
     g.drawVerticalLine (W - kRightPanelW, (float) presetBarH, (float) H);
 
     g.setColour (juce::Colours::white);
-    g.setFont (juce::Font (20.0f).boldened());
+    g.setFont (laf.font (20.0f, true));
     g.drawText ("COGG", W - kRightPanelW + 4, presetBarH + 6, kRightPanelW - 8, 24,
                 juce::Justification::centredRight);
     g.setColour (CoggColours::textDim);
-    g.setFont (juce::Font (8.0f));
+    g.setFont (laf.font (8.0f));
     g.drawText ("BY PLASMATIC", W - kRightPanelW + 4, presetBarH + 30, kRightPanelW - 8, 12,
                 juce::Justification::centredRight);
 
@@ -452,7 +486,7 @@ void CoggAudioEditor::paint (juce::Graphics& g)
     }
 
     g.setColour (CoggColours::textDim);
-    g.setFont (juce::Font (9.0f).boldened());
+    g.setFont (laf.font (9.0f, true));
     const int centreZoneX = kLeftPanelW;
     const int centreZoneW = W - kLeftPanelW - kRightPanelW;
     g.drawText ("GRIND", centreZoneX, presetBarH + H / 2 + 14, centreZoneW, 14,
@@ -558,17 +592,22 @@ void CoggAudioEditor::resized()
         const int rpW    = kRightPanelW - 4 - scopeMargin * 2;
         const int scopeH = contentH / 2 - 10;
         scope.setBounds (rpX, contentTop + 46, rpW, scopeH);
-        const int faderAreaY = contentTop + 46 + scopeH + 8;
-        const int faderH     = H - faderAreaY - labelH - 8;
-        const int faderW     = (kRightPanelW - 4) / 3;
+
+        // LAYER 1 / LAYER 2 / MIX: compact knobs, centred in their column and in the free space
+        const int knobAreaY = contentTop + 46 + scopeH + 8;
+        const int knobAreaH = H - knobAreaY - 8;
+        const int colW      = (kRightPanelW - 4) / 3;
+        constexpr int knobW = 58;   // slider width (same as its value box)
+        constexpr int knobH = 62;   // 14 px value box + a 48 px knob area
+        const int blockY    = knobAreaY + juce::jmax (0, (knobAreaH - (labelH + knobH)) / 2);
         int fx = W - kRightPanelW + 2;
-        for (auto pair : { std::make_pair (&upFader,   &upLabel),
-                           std::make_pair (&downFader, &downLabel),
-                           std::make_pair (&mixFader,  &mixLabel) })
+        for (auto pair : { std::make_pair (&layer1Knob, &layer1Label),
+                           std::make_pair (&layer2Knob, &layer2Label),
+                           std::make_pair (&mixKnob,    &mixLabel) })
         {
-            pair.first ->setBounds (fx + 4,  faderAreaY, faderW - 8, faderH);
-            pair.second->setBounds (fx,      faderAreaY + faderH + 2, faderW, labelH);
-            fx += faderW;
+            pair.second->setBounds (fx, blockY, colW, labelH);
+            pair.first ->setBounds (fx + (colW - knobW) / 2, blockY + labelH, knobW, knobH);
+            fx += colW;
         }
     }
 }

@@ -24,14 +24,36 @@ CoggAudioProcessor::createParameterLayout()
             juce::ParameterID (id, 1), name, range, def, attr);
     };
 
+    // Pitch layer: signed semitones, shown as "+7 st" / "-12 st" / "0 st"
+    auto makeLayer = [] (const juce::String& id, const juce::String& name, float def)
+    {
+        auto toText = [] (float v, int) -> juce::String
+        {
+            const float n     = std::round (v);
+            const bool  whole = std::abs (v - n) < 0.05f;
+            const float shown = whole ? n : v;
+            if (shown == 0.0f)
+                return "0 st";
+            return juce::String (shown > 0.0f ? "+" : "")
+                 + juce::String (shown, whole ? 0 : 1) + " st";
+        };
+
+        juce::AudioParameterFloatAttributes attr;
+        attr = attr.withStringFromValueFunction (toText);
+        return std::make_unique<juce::AudioParameterFloat> (
+            juce::ParameterID (id, 1), name,
+            juce::NormalisableRange<float> (-12.0f, 12.0f, 0.01f), def, attr);
+    };
+
     // ── Visible parameters ─────────────────────────────────────────────────
     params.push_back (makeParam ("grind",      "Grind",        juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.3f));
     params.push_back (makeParam ("impact",     "Impact",       juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.4f));
     params.push_back (makeParam ("drive",      "Drive",        juce::NormalisableRange<float> (1.0f,   40.0f,  0.1f),  8.0f));
     params.push_back (makeParam ("harmonics",  "Harmonics",    juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.4f));
     params.push_back (makeParam ("convMix",    "Metal Rev",    juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 0.35f));
-    params.push_back (makeParam ("pitchUp",    "Pitch Up",     juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),  12.0f));
-    params.push_back (makeParam ("pitchDown",  "Pitch Down",   juce::NormalisableRange<float> (0.0f,   24.0f,  0.1f),  12.0f));
+    // Pitch layers: signed semitones, so both can go up, both down, or one of each
+    params.push_back (makeLayer ("layer1", "Layer 1",  12.0f));
+    params.push_back (makeLayer ("layer2", "Layer 2", -12.0f));
     params.push_back (makeParam ("mix",        "Dry/Wet",      juce::NormalisableRange<float> (0.0f,   1.0f,   0.01f), 1.0f));
     params.push_back (makeParam ("makeupGain", "Makeup Gain",  juce::NormalisableRange<float> (-20.0f, 6.0f,   0.1f), -10.0f));
     // Metal convolution pitch: -24 to +24 semitones, snaps to integers within ±0.05
@@ -55,26 +77,26 @@ CoggAudioProcessor::createParameterLayout()
 const std::vector<CoggAudioProcessor::Preset>& CoggAudioProcessor::getPresets()
 {
     static const std::vector<Preset> presets = {
-        { "ROUGH",      0.25f, 0.30f, 0.40f, 0.20f, 12.0f, 12.0f, 1.00f },
-        { "PUNCH",      0.90f, 0.60f, 0.20f, 1.00f,  0.0f, 21.6f, 1.00f },
-        { "CHROMIUM",   0.10f, 0.25f, 1.00f, 0.30f, 24.0f,  0.0f, 1.00f },
-        { "SCREAMO",    0.45f, 1.00f, 0.00f, 0.00f, 12.0f, 12.0f, 0.50f },
-        { "CAVE",       0.50f, 0.75f, 0.80f, 0.12f,  0.0f,  0.0f, 1.00f },
-        { "RUST",       0.05f, 0.15f, 0.40f, 0.00f,  0.0f,  0.0f, 0.60f },
-        { "SHRAPNEL",   1.00f, 0.90f, 0.30f, 0.80f, 24.0f, 24.0f, 1.00f },
-        { "MELTDOWN",   1.00f, 1.00f, 0.00f, 1.00f, 18.0f,  6.0f, 1.00f },
-        { "GRAVEL",     0.35f, 0.45f, 0.60f, 0.25f,  0.0f,  0.0f, 0.80f },
-        { "WIRE",       0.15f, 0.60f, 0.20f, 0.70f, 24.0f,  0.0f, 0.70f },
-        { "FURNACE",    0.80f, 0.70f, 0.90f, 0.45f,  2.9f,  2.9f, 1.00f },
-        { "TUNGSTEN",   1.00f, 0.85f, 0.10f, 1.00f,  0.0f,  0.0f, 1.00f },
-        { "SLAG",       0.60f, 0.50f, 0.75f, 0.60f,  0.0f, 12.0f, 1.00f },
-        { "REBAR",      0.70f, 0.80f, 0.15f, 0.90f,  7.0f,  0.0f, 1.00f },
-        { "ACID BATH",  0.30f, 0.40f, 0.95f, 0.10f, 12.0f, 12.0f, 0.65f },
-        { "PISTON",     0.85f, 0.55f, 0.00f, 1.00f,  0.0f, 24.0f, 1.00f },
-        { "CINDER",     0.20f, 0.35f, 0.55f, 0.05f,  0.0f,  0.0f, 0.45f },
-        { "REACTOR",    1.00f, 0.95f, 0.70f, 0.75f, 18.0f, 18.0f, 1.00f },
-        { "BARBED",     0.55f, 1.00f, 0.10f, 0.50f, 24.0f,  0.0f, 0.90f },
-        { "COLDWELD",   0.08f, 0.20f, 0.85f, 0.00f,  0.0f, 24.0f, 0.55f },
+        { "ROUGH",      0.25f, 0.30f, 0.40f, 0.20f,  12.0f, -12.0f, 1.00f },
+        { "PUNCH",      0.90f, 0.60f, 0.20f, 1.00f,   0.0f, -12.0f, 1.00f },
+        { "CHROMIUM",   0.10f, 0.25f, 1.00f, 0.30f,  12.0f,   0.0f, 1.00f },
+        { "SCREAMO",    0.45f, 1.00f, 0.00f, 0.00f,  12.0f, -12.0f, 0.50f },
+        { "CAVE",       0.50f, 0.75f, 0.80f, 0.12f,   0.0f,   0.0f, 1.00f },
+        { "RUST",       0.05f, 0.15f, 0.40f, 0.00f,   0.0f,   0.0f, 0.60f },
+        { "SHRAPNEL",   1.00f, 0.90f, 0.30f, 0.80f,  12.0f, -12.0f, 1.00f },
+        { "MELTDOWN",   1.00f, 1.00f, 0.00f, 1.00f,  12.0f,  -6.0f, 1.00f },
+        { "GRAVEL",     0.35f, 0.45f, 0.60f, 0.25f,   0.0f,   0.0f, 0.80f },
+        { "WIRE",       0.15f, 0.60f, 0.20f, 0.70f,  12.0f,   0.0f, 0.70f },
+        { "FURNACE",    0.80f, 0.70f, 0.90f, 0.45f,   2.9f,  -2.9f, 1.00f },
+        { "TUNGSTEN",   1.00f, 0.85f, 0.10f, 1.00f,   0.0f,   0.0f, 1.00f },
+        { "SLAG",       0.60f, 0.50f, 0.75f, 0.60f,   0.0f, -12.0f, 1.00f },
+        { "REBAR",      0.70f, 0.80f, 0.15f, 0.90f,   7.0f,   0.0f, 1.00f },
+        { "ACID BATH",  0.30f, 0.40f, 0.95f, 0.10f,  12.0f, -12.0f, 0.65f },
+        { "PISTON",     0.85f, 0.55f, 0.00f, 1.00f,   0.0f, -12.0f, 1.00f },
+        { "CINDER",     0.20f, 0.35f, 0.55f, 0.05f,   0.0f,   0.0f, 0.45f },
+        { "REACTOR",    1.00f, 0.95f, 0.70f, 0.75f,  12.0f, -12.0f, 1.00f },
+        { "BARBED",     0.55f, 1.00f, 0.10f, 0.50f,  12.0f,   0.0f, 0.90f },
+        { "COLDWELD",   0.08f, 0.20f, 0.85f, 0.00f,   0.0f, -12.0f, 0.55f },
     };
     return presets;
 }
@@ -98,8 +120,8 @@ void CoggAudioProcessor::loadPreset (int index)
     setParam ("harmonics", p.harmonics);
     setParam ("convMix",   p.convMix);
     setParam ("impact",    p.impact);
-    setParam ("pitchUp",   p.pitchUp);
-    setParam ("pitchDown", p.pitchDown);
+    setParam ("layer1",    p.layer1);
+    setParam ("layer2",    p.layer2);
     setParam ("mix",       p.mix);
     // makeupGain and convPitch intentionally not reset by presets
 }
@@ -217,9 +239,19 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     const int numCh      = buffer.getNumChannels();
     const int numSamples = buffer.getNumSamples();
 
+    // Layers are signed semitones (-12..+12). PitchShifter voice 0 plays at +upSemitones and
+    // voice 1 at -downSemitones, so layer 2 is negated to share the same sign convention.
+    auto snapSemitones = [] (float v)
+    {
+        const float n = std::round (v);
+        return std::abs (v - n) < 0.05f ? n : v;
+    };
+    const float layer1 = snapSemitones (apvts.getRawParameterValue ("layer1")->load());
+    const float layer2 = snapSemitones (apvts.getRawParameterValue ("layer2")->load());
+
     PitchShifter::Parameters pp;
-    pp.upSemitones   = apvts.getRawParameterValue ("pitchUp")  ->load();
-    pp.downSemitones = apvts.getRawParameterValue ("pitchDown")->load();
+    pp.upSemitones   = layer1;
+    pp.downSemitones = -layer2;
     pp.upMix         = apvts.getRawParameterValue ("upMix")    ->load();
     pp.downMix       = apvts.getRawParameterValue ("downMix")  ->load();
     pp.dryMix        = apvts.getRawParameterValue ("pitchDry") ->load();
@@ -263,7 +295,7 @@ void CoggAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer,
     pitchShifter.setParameters (pp);
     pitchShifter.setTransientLevel (transientShaper.getTransientLevel());
 
-    if (pp.upSemitones > 0.01f || pp.downSemitones > 0.01f)
+    if (std::abs (layer1) > 0.01f || std::abs (layer2) > 0.01f)
         pitchShifter.process (buffer);
 
     if (harmonics > 0.001f)
@@ -458,6 +490,34 @@ void CoggAudioProcessor::setStateInformation (const void* data, int sizeInBytes)
     {
         auto tree = juce::ValueTree::fromXml (*xmlState);
         currentPresetIndex = tree.getProperty ("presetIndex", 0);
+
+        // Sessions saved before v1.5 stored "pitchUp" / "pitchDown" (0..24 st each).
+        // Convert them: layer 1 = +up, layer 2 = -down, both clamped to +-12.
+        if (! tree.getChildWithProperty ("id", "layer1").isValid())
+        {
+            auto addLayer = [&tree] (const juce::String& id, float value)
+            {
+                juce::ValueTree node ("PARAM");
+                node.setProperty ("id", id, nullptr);
+                node.setProperty ("value", value, nullptr);
+                tree.appendChild (node, nullptr);
+            };
+
+            auto oldUp   = tree.getChildWithProperty ("id", "pitchUp");
+            auto oldDown = tree.getChildWithProperty ("id", "pitchDown");
+
+            if (oldUp.isValid())
+            {
+                addLayer ("layer1", juce::jlimit (-12.0f, 12.0f, (float) oldUp.getProperty ("value")));
+                tree.removeChild (oldUp, nullptr);
+            }
+            if (oldDown.isValid())
+            {
+                addLayer ("layer2", -juce::jlimit (0.0f, 12.0f, (float) oldDown.getProperty ("value")));
+                tree.removeChild (oldDown, nullptr);
+            }
+        }
+
         apvts.replaceState (tree);
     }
 }

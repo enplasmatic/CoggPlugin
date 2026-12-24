@@ -62,8 +62,8 @@ public:
         float harmonics;
         float convMix;
         float impact;
-        float pitchUp;
-        float pitchDown;
+        float layer1;       // semitones, -12..+12
+        float layer2;       // semitones, -12..+12
         float mix;
     };
 

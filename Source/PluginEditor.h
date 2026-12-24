@@ -61,6 +61,15 @@ public:
                            float sliderPos, float minPos, float maxPos,
                            juce::Slider::SliderStyle, juce::Slider&) override;
     juce::Font getLabelFont (juce::Label&) override;
+    juce::Font getComboBoxFont (juce::ComboBox&) override;
+    juce::Font getPopupMenuFont() override;
+    juce::Font getTextButtonFont (juce::TextButton&, int buttonHeight) override;
+
+    // The one place every piece of text in the plugin gets its font from.
+    juce::Font font (float height, bool bold = false) const;
+
+private:
+    juce::Typeface::Ptr regularFace, boldFace;
 };
 
 //==============================================================================
@@ -106,10 +115,10 @@ private:
     juce::Label  grindLabel;
     SliderAtt    grindAtt;
 
-    // ── Right panel faders ────────────────────────────────────────────────
-    juce::Slider upFader, downFader, mixFader;
-    juce::Label  upLabel, downLabel, mixLabel;
-    SliderAtt    upAtt,   downAtt,   mixAtt;
+    // ── Right panel knobs ─────────────────────────────────────────────────
+    juce::Slider layer1Knob, layer2Knob, mixKnob;
+    juce::Label  layer1Label, layer2Label, mixLabel;
+    SliderAtt    layer1Att,   layer2Att,   mixAtt;
 
     // ── Preset selector ───────────────────────────────────────────────────
     juce::ComboBox   presetBox;
@@ -123,7 +132,6 @@ private:
     ScopeComponent scope;
 
     void setupKnob  (juce::Slider&, juce::Label&, const juce::String&);
-    void setupFader (juce::Slider&, juce::Label&, const juce::String&);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CoggAudioEditor)
 };

@@ -1,0 +1,67 @@
+# Builds the Windows installer on a GitHub-hosted Windows machine.
+# Put this file at .github/workflows/windows-installer.yml in your repo,
+# and cogg_installer.iss in the repo root.
+#
+# To use: GitHub -> Actions -> Windows installer -> Run workflow, then fill in:
+#   version        e.g. 1.5.0
+#   windows_zip_url  the link to your Windows .zip on the GitHub release
+#                    (right-click the file on the release page, Copy link address)
+#   release_tag    optional, e.g. v1.5. If set, the installer is also added to
+#                  that release. Leave blank to just download it from the run.
+name: Windows installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number, e.g. 1.5.0"
+        required: true
+        default: "1.5.0"
+      windows_zip_url:
+        description: "Link to the Windows zip on your release"
+        required: true
+      release_tag:
+        description: "Release tag to attach the installer to (optional)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download and unpack the Windows build
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "${{ inputs.windows_zip_url }}" -OutFile win.zip
+          Expand-Archive win.zip -DestinationPath unpacked
+          $hit = Get-ChildItem unpacked -Recurse -Filter "Cogg.vst3" |
+                 Sort-Object { $_.FullName.Length } | Select-Object -First 1
+          if (-not $hit) { Get-ChildItem unpacked -Recurse | Select-Object -First 40 FullName; throw "Cogg.vst3 not found in the zip" }
+          New-Item -ItemType Directory -Force payload | Out-Null
+          Copy-Item $hit.FullName payload -Recurse
+          Write-Host "Using $($hit.FullName)"
+          Get-ChildItem payload -Recurse | Select-Object -First 30 FullName
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer
+        shell: pwsh
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=${{ inputs.version }}" cogg_installer.iss'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COGG-Windows-installer
+          path: dist/*.exe
+
+      - name: Attach to release
+        if: ${{ inputs.release_tag != '' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ inputs.release_tag }}" (Get-ChildItem dist/*.exe).FullName --clobber

@@ -1,0 +1,16 @@
+Target dependency graph (6 targets)
+Target 'Cogg - All' in project 'Cogg'
+➜ Explicit dependency on target 'Cogg - VST3' in project 'Cogg'
+➜ Explicit dependency on target 'Cogg - AU' in project 'Cogg'
+➜ Explicit dependency on target 'Cogg - Standalone Plugin' in project 'Cogg'
+➜ Explicit dependency on target 'Cogg - Shared Code' in project 'Cogg'
+➜ Explicit dependency on target 'Cogg - VST3 Manifest Helper' in project 'Cogg'
+Target 'Cogg - Standalone Plugin' in project 'Cogg'
+➜ Explicit dependency on target 'Cogg - Shared Code' in project 'Cogg'
+Target 'Cogg - AU' in project 'Cogg'
+➜ Explicit dependency on target 'Cogg - Shared Code' in project 'Cogg'
+Target 'Cogg - VST3' in project 'Cogg'
+➜ Explicit dependency on target 'Cogg - Shared Code' in project 'Cogg'
+➜ Explicit dependency on target 'Cogg - VST3 Manifest Helper' in project 'Cogg'
+Target 'Cogg - VST3 Manifest Helper' in project 'Cogg' (no dependencies)
+Target 'Cogg - Shared Code' in project 'Cogg' (no dependencies)

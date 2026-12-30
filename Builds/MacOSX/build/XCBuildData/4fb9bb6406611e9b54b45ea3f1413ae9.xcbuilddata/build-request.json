@@ -1,0 +1,59 @@
+{
+  "buildCommand" : {
+    "command" : "build",
+    "skipDependencies" : false,
+    "style" : "buildAndRun"
+  },
+  "configuredTargets" : [
+    {
+      "guid" : "ab301dea6b34163316c4aae1fc2534d2dbb071c0c81c58cf7c05f29b5b73e08a"
+    },
+    {
+      "guid" : "ab301dea6b34163316c4aae1fc2534d2f64bb6f3ae7a5a429e80b1e5e7f69b1d"
+    },
+    {
+      "guid" : "ab301dea6b34163316c4aae1fc2534d2994fd926c27d6d748ffb2d68434c563b"
+    },
+    {
+      "guid" : "ab301dea6b34163316c4aae1fc2534d2cb22944bae9e3d0511e7cc8616346028"
+    },
+    {
+      "guid" : "ab301dea6b34163316c4aae1fc2534d2d7ff16c45a8c4839812982656683706f"
+    },
+    {
+      "guid" : "ab301dea6b34163316c4aae1fc2534d2ca073994033784569f03014128d76032"
+    },
+    {
+      "guid" : "ab301dea6b34163316c4aae1fc2534d2dbb071c0c81c58cf7c05f29b5b73e08a"
+    }
+  ],
+  "containerPath" : "/Users/aaravs/JUCEProjects/Cogg/Builds/MacOSX/Cogg.xcodeproj",
+  "continueBuildingAfterErrors" : false,
+  "dependencyScope" : "workspace",
+  "enableIndexBuildArena" : false,
+  "hideShellScriptEnvironment" : false,
+  "parameters" : {
+    "action" : "build",
+    "configurationName" : "Release",
+    "overrides" : {
+      "commandLine" : {
+        "table" : {
+          "ARCHS" : "arm64 x86_64",
+          "ONLY_ACTIVE_ARCH" : "NO"
+        }
+      },
+      "synthesized" : {
+        "table" : {
+          "ACTION" : "build",
+          "ENABLE_PREVIEWS" : "NO",
+          "ENABLE_XOJIT_PREVIEWS" : "NO"
+        }
+      }
+    }
+  },
+  "showNonLoggedProgress" : true,
+  "useDryRun" : false,
+  "useImplicitDependencies" : false,
+  "useLegacyBuildLocations" : false,
+  "useParallelTargets" : false
+}
